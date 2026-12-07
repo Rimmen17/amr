@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#b3121f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AMR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>AMR Jobs</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+:root {
+  --red: #b3121f; --red-dark: #8d0d18; --navy: #16213f; --gold: #f2b632;
+  --bg: #f4f5f8; --surface: #ffffff; --ink: #161a24; --muted: #5d6475; --line: #e3e6ee;
+  --ok: #1f8a4c; --danger: #c62828;
+  --tabs-h: 72px;
+  color-scheme: light;
+}
+* { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif }
+[hidden] { display: none !important }
+button, input, select, textarea { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent }
+.btn { min-height: 52px; padding: 12px 18px; border-radius: 14px; background: #e9ebf1; font-weight: 600 }
+.btn.primary { background: var(--red); color: #fff }
+.btn.danger { background: #fdecec; color: var(--danger) }
+.btn.danger.armed { background: var(--danger); color: #fff }
+.btn.block { width: 100% }
+input[type=text], input[type=password], input[type=date], input[type=number], input:not([type]) {
+  width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 18px }
+input:focus { outline: none; border-color: var(--navy) }
+label.f { display: block; font-weight: 600; margin: 16px 0 6px }
+
+/* login */
+#login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
+  background: linear-gradient(180deg, var(--navy), #0c1328) }
+#login img { width: 150px; height: 150px; border-radius: 34px; box-shadow: 0 10px 30px rgba(0,0,0,.4) }
+#login h1 { color: #fff; margin: 18px 0 2px; font-size: 26px }
+#login p.sub { color: #c9cfe0; margin: 0 0 22px }
+#login form { width: 100%; max-width: 360px; background: #fff; border-radius: 20px; padding: 20px }
+#login .err { color: var(--danger); font-weight: 600; min-height: 1.4em; margin: 10px 0 0 }
+
+/* header */
+header { position: sticky; top: 0; z-index: 5; background: var(--red); color: #fff;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; display: flex; align-items: center; gap: 12px }
+header img { width: 40px; height: 40px; border-radius: 10px }
+header .t { flex: 1; min-width: 0 }
+header .t b { display: block; font-size: 20px; line-height: 1.1 }
+header .t span { font-size: 14px; opacity: .85 }
+header button { color: #fff; font-size: 15px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.16) }
+
+main { padding: 14px 14px calc(var(--tabs-h) + 100px + env(safe-area-inset-bottom)); max-width: 680px; margin: 0 auto }
+h2 { font-size: 22px; margin: 6px 2px 12px }
+h3.day { font-size: 17px; margin: 22px 2px 8px; color: var(--navy); display: flex; justify-content: space-between; align-items: baseline }
+h3.day small { color: var(--muted); font-weight: 500; font-size: 15px }
+h3.day.today { color: var(--red) }
+.empty-day { color: var(--muted); font-size: 15px; margin: 2px 4px 0 }
+.empty-run { color: var(--muted); font-size: 15px; margin: 18px 4px 0; padding: 10px 12px; border: 2px dashed var(--line); border-radius: 12px }
+.empty-run::first-letter { text-transform: uppercase }
+.muted { color: var(--muted) }
+
+/* tabs */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: #fff; border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom) }
+nav.tabs button { height: var(--tabs-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font-size: 14px; font-weight: 600; color: var(--muted); position: relative }
+nav.tabs button svg { width: 28px; height: 28px }
+nav.tabs button.on { color: var(--red) }
+nav.tabs .badge { position: absolute; top: 8px; left: calc(50% + 8px); background: var(--red); color: #fff; font-size: 12px;
+  min-width: 20px; height: 20px; border-radius: 10px; padding: 0 6px; display: flex; align-items: center; justify-content: center }
+#fab { position: fixed; right: 18px; bottom: calc(var(--tabs-h) + 18px + env(safe-area-inset-bottom)); z-index: 7;
+  height: 64px; padding: 0 24px 0 18px; border-radius: 32px; background: var(--red); color: #fff; font-size: 20px; font-weight: 700;
+  box-shadow: 0 8px 22px rgba(179,18,31,.45); display: flex; align-items: center; gap: 8px }
+#fab span { font-size: 34px; line-height: 1; margin-top: -3px }
+
+/* entry rows */
+.list { display: flex; flex-direction: column; gap: 8px }
+.row { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 14px; padding: 12px 14px 12px 0;
+  box-shadow: 0 1px 2px rgba(20,25,40,.06); min-height: 60px; text-align: left; width: 100%; overflow: hidden }
+.row .bar { align-self: stretch; width: 7px; border-radius: 0 6px 6px 0; flex: none }
+.row .main { flex: 1; min-width: 0; padding-left: 2px }
+.row .job { font-size: 14px; font-weight: 700 }
+.row .ttl { font-size: 18px; overflow-wrap: anywhere }
+.row.done .ttl { text-decoration: line-through; color: var(--muted) }
+.row .amt { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef0f5; color: var(--muted);
+  margin-left: 6px; vertical-align: 2px }
+.pill.photo { background: #fff4d6; color: #8a5a00 }
+.check { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 3px solid #c3c8d4; display: flex; align-items: center; justify-content: center; background: #fff }
+.check.on { background: var(--ok); border-color: var(--ok) }
+.check.on::after { content: ""; width: 12px; height: 18px; border: solid #fff; border-width: 0 4px 4px 0; transform: rotate(45deg) translate(-1px,-2px) }
+
+/* summary */
+.summary { background: var(--navy); color: #fff; border-radius: 18px; padding: 16px; margin-bottom: 6px }
+.summary .big { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums }
+.summary .lbl { font-size: 14px; opacity: .8 }
+.summary .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px }
+.summary .grid div { background: rgba(255,255,255,.08); border-radius: 12px; padding: 10px }
+.summary .grid b { display: block; font-size: 20px; font-variant-numeric: tabular-nums }
+.alert { background: #fdecec; color: var(--danger); border-radius: 14px; padding: 10px 14px; font-weight: 700; margin: 14px 2px 8px }
+
+/* job cards */
+.cards { display: grid; gap: 10px }
+.card { display: flex; gap: 14px; align-items: center; background: var(--surface); border-radius: 16px; padding: 14px; text-align: left; width: 100%;
+  box-shadow: 0 1px 2px rgba(20,25,40,.06); border-left: 10px solid var(--c) }
+.card .nm { font-size: 20px; font-weight: 800 }
+.card .nums { font-size: 15px; color: var(--muted); margin-top: 2px }
+.card .tot { margin-left: auto; text-align: right; font-weight: 800; font-size: 19px; white-space: nowrap; font-variant-numeric: tabular-nums }
+.card .tot small { display: block; font-size: 13px; font-weight: 600; color: var(--muted) }
+.jobhead { border-radius: 18px; padding: 16px; color: #fff; background: var(--c); margin-bottom: 12px; text-shadow: 0 1px 2px rgba(0,0,0,.25) }
+.jobhead .nm { font-size: 26px; font-weight: 800 }
+.jobhead .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px }
+.jobhead .grid div { background: rgba(0,0,0,.16); border-radius: 12px; padding: 8px 10px; font-size: 13px }
+.jobhead .grid b { display: block; font-size: 18px; font-variant-numeric: tabular-nums }
+.back { color: var(--navy); font-weight: 700; padding: 8px 2px; margin-bottom: 6px }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none }
+.chips::-webkit-scrollbar { display: none }
+.chip { flex: none; min-height: 42px; padding: 8px 14px; border-radius: 999px; background: #fff; border: 2px solid var(--line); font-weight: 600; font-size: 16px;
+  display: flex; align-items: center; gap: 8px }
+.chip i { width: 14px; height: 14px; border-radius: 50%; background: var(--c) }
+.chip.on { background: var(--navy); border-color: var(--navy); color: #fff }
+details.done-fold { margin-top: 18px }
+details.done-fold summary { font-weight: 700; color: var(--muted); padding: 10px 2px; cursor: pointer }
+
+/* sheets */
+dialog { border: 0; padding: 0; width: 100%; max-width: 560px; max-height: 92vh; border-radius: 22px 22px 0 0; margin: auto auto 0; background: var(--bg) }
+dialog::backdrop { background: rgba(10,14,28,.55) }
+.sheet { padding: 18px 16px calc(18px + env(safe-area-inset-bottom)) }
+.sheet h2 { margin-top: 0 }
+.sheet .acts { display: flex; gap: 10px; margin-top: 22px; position: sticky; bottom: 0; z-index: 2; background: var(--bg);
+  padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 12px -8px rgba(20,25,40,.12) }
+.sheet .acts .btn { flex: 1 }
+.jobpick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.jobpick button { min-height: 54px; border-radius: 14px; background: #fff; border: 3px solid var(--line); font-weight: 700; display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; text-align: left; font-size: 16px; line-height: 1.15 }
+.jobpick button i { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--c) }
+.jobpick button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, #fff) }
+.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.kinds button { min-height: 70px; border-radius: 14px; background: #fff; border: 3px solid var(--line); font-weight: 700; font-size: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px }
+.kinds button svg { width: 26px; height: 26px }
+.kinds button.on { border-color: var(--navy); background: var(--navy); color: #fff }
+.photo-box { display: flex; gap: 12px; align-items: center }
+.photo-box img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; border: 2px solid var(--line); background: #fff }
+.colors { display: flex; flex-wrap: wrap; gap: 10px }
+.colors button { width: 48px; height: 48px; border-radius: 50%; background: var(--c); border: 4px solid #fff; box-shadow: 0 0 0 2px var(--line) }
+.colors button.on { box-shadow: 0 0 0 4px var(--navy) }
+#d-photo { max-height: 100vh; height: 100%; border-radius: 0; background: #000; max-width: none }
+#d-photo .wrap { height: 100%; display: flex; flex-direction: column }
+#d-photo img { flex: 1; min-height: 0; width: 100%; object-fit: contain }
+#d-photo button { color: #fff; font-size: 18px; padding: calc(env(safe-area-inset-top) + 14px) 18px 14px; text-align: right; font-weight: 700 }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + 96px + env(safe-area-inset-bottom)); z-index: 20;
+  background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-weight: 600; max-width: 90vw; box-shadow: 0 8px 22px rgba(0,0,0,.3) }
+.toast.err { background: var(--danger) }
+.loading { text-align: center; color: var(--muted); padding: 40px 0 }
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+  <img src="icons/icon-512.png" alt="AMR logo">
+  <h1>AMR Jobs</h1>
+  <p class="sub">Anders Mertz Rimmen</p>
+  <form id="login-form" autocomplete="on">
+    <label class="f" for="l-name" style="margin-top:0">Navn</label>
+    <input id="l-name" name="username" autocomplete="username" autocapitalize="words" required>
+    <label class="f" for="l-pass">Adgangskode</label>
+    <input id="l-pass" name="password" type="password" autocomplete="current-password" required>
+    <p class="err" id="l-err"></p>
+    <button class="btn primary block" id="l-btn">Log ind</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <img src="icons/icon-192.png" alt="">
+    <div class="t"><b>AMR Jobs</b><span id="sync">Henter...</span></div>
+    <button id="logout" type="button">Log ud</button>
+  </header>
+  <main id="main"><p class="loading">Henter...</p></main>
+  <button id="fab" type="button" aria-label="Tilføj"><span>+</span> Tilføj</button>
+  <nav class="tabs">
+    <button data-tab="oversigt" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Oversigt</button>
+    <button data-tab="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>Jobs</button>
+    <button data-tab="husk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>Huskeliste<span class="badge" id="husk-badge" hidden></span></button>
+  </nav>
+</div>
+
+<dialog id="d-entry">
+  <form class="sheet" id="e-form" method="dialog">
+    <h2 id="e-title">Tilføj</h2>
+    <label class="f" style="margin-top:0">Hvilket job?</label>
+    <div class="jobpick" id="e-jobs"></div>
+    <label class="f">Hvad vil du tilføje?</label>
+    <div class="kinds" id="e-kinds">
+      <button type="button" data-kind="kvittering"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>Kvittering</button>
+      <button type="button" data-kind="koeb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 7H6"/></svg>Køb</button>
+      <button type="button" data-kind="husk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l2 2 4-4M8 16h8"/></svg>Husk</button>
+    </div>
+    <div id="e-fields" hidden>
+      <label class="f" for="e-text" id="e-text-l">Tekst</label>
+      <input id="e-text" autocomplete="off" autocapitalize="sentences" maxlength="300">
+      <div id="e-amount-w">
+        <label class="f" for="e-amount">Beløb i kr.</label>
+        <input id="e-amount" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </div>
+      <label class="f" for="e-day">Dato</label>
+      <input id="e-day" type="date">
+      <div id="e-photo-w">
+        <label class="f">Billede af kvittering</label>
+        <div class="photo-box">
+          <img id="e-photo-img" alt="Kvittering" hidden>
+          <div style="display:flex;flex-direction:column;gap:8px;flex:1">
+            <label class="btn block" style="display:flex;align-items:center;justify-content:center" for="e-photo-in" id="e-photo-l">Tag billede</label>
+            <button type="button" class="btn danger block" id="e-photo-rm" hidden>Fjern billede</button>
+          </div>
+        </div>
+        <input id="e-photo-in" type="file" accept="image/*" capture="environment" hidden>
+      </div>
+    </div>
+    <div class="acts">
+      <button type="button" class="btn" id="e-cancel">Annuller</button>
+      <button type="submit" class="btn primary" id="e-save">Gem</button>
+    </div>
+    <button type="button" class="btn danger block" id="e-del" style="margin-top:12px" hidden>Slet</button>
+  </form>
+</dialog>
+
+<dialog id="d-job">
+  <form class="sheet" id="j-form" method="dialog">
+    <h2 id="j-title">Ret job</h2>
+    <label class="f" for="j-name" style="margin-top:0">Navn på job</label>
+    <input id="j-name" maxlength="60" autocapitalize="sentences" autocomplete="off" required>
+    <label class="f">Farve</label>
+    <div class="colors" id="j-colors"></div>
+    <div class="acts">
+      <button type="button" class="btn" id="j-cancel">Annuller</button>
+      <button type="submit" class="btn primary">Gem</button>
+    </div>
+    <button type="button" class="btn danger block" id="j-del" style="margin-top:12px" hidden>Slet job</button>
+  </form>
+</dialog>
+
+<dialog id="d-photo">
+  <div class="wrap"><button type="button" id="p-close">Luk ✕</button><img id="p-img" alt="Kvittering"></div>
+</dialog>
+
+<script type="module">
+// ---------- settings ----------
+// Empty supabaseUrl, or ?demo in the address, = demo mode: saved on this phone only (login Anders / demo123).
+const CONFIG = {
+  supabaseUrl: 'https://rdabjsryzearizqbafpu.supabase.co',
+  supabaseAnonKey: 'sb_publishable_WUhWksp7U4qkCj6kh3yZUg_B6AED-Ee',   // publishable key: public by design, the tables' rules guard the data
+  loginDomain: 'familiekalender.example',   // Anders logs in with his Rimbak name and password
+  bucket: 'amr-kvitteringer',
+};
+const DEMO = !CONFIG.supabaseUrl || new URLSearchParams(location.search).has('demo');
+const COLORS = ['#e5484d', '#f76b15', '#c98500', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#a0705a', '#5b6475', '#1d2b4f'];
+const DEFAULT_JOBS = [['Kaffebaren', '#e5484d'], ['Job 2', '#f76b15'], ['Job 3', '#30a46c'], ['Job 4', '#0090ff'], ['Job 5', '#8e4ec6'], ['Job 6', '#d6409f'], ['Job 7', '#a0705a']];
+const KIND = { kvittering: 'Kvittering', koeb: 'Køb', husk: 'Husk' };
+const DAYS_AHEAD = 14;
+
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => crypto.randomUUID();
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
+const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const WD = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+const MO = ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'];
+const dateText = (s) => { const d = parseDay(s); return `${d.getDate()}. ${MO[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''}`; };
+const dayLabel = (s) => {
+  const t = today();
+  if (s === t) return 'I dag';
+  if (s === addDays(t, 1)) return 'I morgen';
+  if (s === addDays(t, -1)) return 'I går';
+  const w = WD[parseDay(s).getDay()];
+  return w[0].toUpperCase() + w.slice(1);
+};
+const kr = new Intl.NumberFormat('da-DK', { style: 'currency', currency: 'DKK' });
+const money = (n) => kr.format(n || 0);
+const parseAmount = (s) => {
+  let t = String(s).trim().replace(/\s|kr\.?/gi, '');
+  if (!t) return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = Number(t);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+};
+const amountText = (n) => (n == null ? '' : String(n).replace('.', ','));
+const nameToEmail = (n) => String(n).normalize('NFC').trim().toLowerCase().replaceAll('æ', 'ae').replaceAll('ø', 'oe').replaceAll('å', 'aa').replace(/\s+/g, '.') + '@' + CONFIG.loginDomain;
+const isSpend = (e) => e.kind !== 'husk' && e.amount != null;
+const monthKey = (s) => s.slice(0, 7);
+
+let toastTimer;
+function toast(msg, err = false) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  document.body.append(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), err ? 5000 : 2200);
+}
+const setSync = (s) => { $('sync').textContent = s; };
+
+// two-tap delete buttons
+function armDelete(btn, label, onConfirm) {
+  btn.onclick = () => {
+    if (btn.classList.contains('armed')) { onConfirm(); return; }
+    btn.classList.add('armed');
+    btn.textContent = 'Tryk igen for at slette';
+    setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 3500);
+  };
+  btn.classList.remove('armed');
+  btn.textContent = label;
+}
+
+// shrink a camera photo to at most 1600 px, JPEG
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
+  } finally { URL.revokeObjectURL(url); }
+}
+const blobToDataURL = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+
+// ---------- backends ----------
+const demoBackend = {
+  key: 'amr-demo-v1',
+  db() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(this.key)); } catch {}
+    if (!d) { d = { jobs: DEFAULT_JOBS.map(([name, color], i) => ({ id: uid(), name, color, sort: i })), entries: [], photos: {} }; this.put(d); }
+    return d;
+  },
+  put(d) { localStorage.setItem(this.key, JSON.stringify(d)); },
+  async init() {},
+  async session() { return localStorage.getItem('amr-demo-in') === '1'; },
+  async login(name, pass) {
+    if (name.trim().toLowerCase() !== 'anders' || pass !== 'demo123') return false;
+    localStorage.setItem('amr-demo-in', '1'); return true;
+  },
+  async logout() { localStorage.removeItem('amr-demo-in'); },
+  async all() { const d = this.db(); return { jobs: d.jobs, entries: d.entries }; },
+  async saveJob(j) { const d = this.db(); const i = d.jobs.findIndex((x) => x.id === j.id); if (i < 0) d.jobs.push(j); else d.jobs[i] = j; this.put(d); },
+  async deleteJob(id) {
+    const d = this.db();
+    d.entries.filter((e) => e.job_id === id && e.photo).forEach((e) => delete d.photos[e.photo]);
+    d.entries = d.entries.filter((e) => e.job_id !== id);
+    d.jobs = d.jobs.filter((x) => x.id !== id);
+    this.put(d);
+  },
+  async saveEntry(e) { const d = this.db(); const i = d.entries.findIndex((x) => x.id === e.id); if (i < 0) d.entries.push(e); else d.entries[i] = e; this.put(d); },
+  async deleteEntry(e) { const d = this.db(); d.entries = d.entries.filter((x) => x.id !== e.id); if (e.photo) delete d.photos[e.photo]; this.put(d); },
+  async upload(blob) { const p = uid() + '.jpg'; const d = this.db(); d.photos[p] = await blobToDataURL(blob); this.put(d); return p; },
+  async photoUrl(p) { return this.db().photos[p] || ''; },
+  async removePhoto(p) { const d = this.db(); delete d.photos[p]; this.put(d); },
+};
+
+let sb = null;
+const liveBackend = {
+  async init() {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+    // own storage key: other sites on rimmen17.github.io share this Supabase project
+    sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { auth: { storageKey: 'amr-auth', persistSession: true, autoRefreshToken: true } });
+  },
+  async member(id) {
+    const { data, error } = await sb.from('amr_members').select('user_id').eq('user_id', id).maybeSingle();
+    if (error) throw error;
+    if (!data) { await sb.auth.signOut({ scope: 'local' }); return false; }
+    return true;
+  },
+  async session() {
+    const { data } = await sb.auth.getSession();
+    return data.session ? this.member(data.session.user.id) : false;
+  },
+  async login(name, pass) {
+    const { data, error } = await sb.auth.signInWithPassword({ email: nameToEmail(name), password: pass });
+    if (error) return false;
+    if (!(await this.member(data.user.id))) throw new Error('noaccess');
+    return true;
+  },
+  async logout() { await sb.auth.signOut({ scope: 'local' }); },
+  async all() {
+    const [j, e] = await Promise.all([
+      sb.from('amr_jobs').select('id,name,color,sort').order('sort'),
+      sb.from('amr_entries').select('id,job_id,kind,day,title,amount,done,photo,created_at'),
+    ]);
+    if (j.error) throw j.error;
+    if (e.error) throw e.error;
+    return { jobs: j.data, entries: e.data.map((x) => ({ ...x, amount: x.amount == null ? null : Number(x.amount) })) };
+  },
+  async saveJob(j) { const { error } = await sb.from('amr_jobs').upsert({ id: j.id, name: j.name, color: j.color, sort: j.sort }); if (error) throw error; },
+  async deleteJob(id, photos) {
+    const { error } = await sb.from('amr_jobs').delete().eq('id', id);
+    if (error) throw error;
+    if (photos.length) await sb.storage.from(CONFIG.bucket).remove(photos);
+  },
+  async saveEntry(e) {
+    const { error } = await sb.from('amr_entries').upsert({ id: e.id, job_id: e.job_id, kind: e.kind, day: e.day, title: e.title, amount: e.amount, done: e.done, photo: e.photo });
+    if (error) throw error;
+  },
+  async deleteEntry(e) {
+    const { error } = await sb.from('amr_entries').delete().eq('id', e.id);
+    if (error) throw error;
+    if (e.photo) await sb.storage.from(CONFIG.bucket).remove([e.photo]);
+  },
+  async upload(blob) {
+    const p = uid() + '.jpg';
+    const { error } = await sb.storage.from(CONFIG.bucket).upload(p, blob, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw error;
+    return p;
+  },
+  async photoUrl(p) {
+    const { data, error } = await sb.storage.from(CONFIG.bucket).createSignedUrl(p, 3600);
+    if (error) throw error;
+    return data.signedUrl;
+  },
+  async removePhoto(p) { await sb.storage.from(CONFIG.bucket).remove([p]); },
+};
+const B = DEMO ? demoBackend : liveBackend;
+
+// ---------- state ----------
+const S = { jobs: [], entries: [], tab: 'oversigt', jobId: null, jobFilter: 'alle', huskJob: 'alle' };
+const jobOf = (id) => S.jobs.find((j) => j.id === id) || { name: '(slettet job)', color: '#999' };
+const sortedJobs = () => [...S.jobs].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'da'));
+
+async function reload() {
+  try {
+    setSync('Henter...');
+    const d = await B.all();
+    S.jobs = d.jobs; S.entries = d.entries;
+    setSync(DEMO ? 'Demo: gemt på denne telefon' : 'Opdateret ' + new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }));
+    render();
+  } catch (err) {
+    console.error(err);
+    setSync('Ingen forbindelse');
+    toast('Kunne ikke hente data. Tjek internettet.', true);
+  }
+}
+
+// ---------- rendering ----------
+function entryRow(e, { showJob = true, showDate = false } = {}) {
+  const j = jobOf(e.job_id);
+  const right = e.kind === 'husk'
+    ? `<span class="check${e.done ? ' on' : ''}" data-check="${e.id}" role="checkbox" aria-checked="${e.done}" aria-label="Klaret"></span>`
+    : `<span class="amt">${e.amount != null ? esc(money(e.amount)) : ''}</span>`;
+  const sub = [showJob ? `<span style="color:${j.color}">${esc(j.name)}</span>` : '', showDate && e.day ? `<span class="muted">${esc(dateText(e.day))}</span>` : '']
+    .filter(Boolean).join(' · ');
+  const title = e.title || KIND[e.kind];
+  return `<button class="row${e.kind === 'husk' && e.done ? ' done' : ''}" data-entry="${e.id}">
+    <span class="bar" style="background:${j.color}"></span>
+    <span class="main">${sub ? `<span class="job">${sub}</span><br>` : ''}<span class="ttl">${esc(title)}</span>
+      <span class="pill">${KIND[e.kind]}</span>${e.photo ? '<span class="pill photo">Foto</span>' : ''}</span>
+    ${right}</button>`;
+}
+const kindOrder = { husk: 0, koeb: 1, kvittering: 2 };
+const byKindThenTime = (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || (a.done - b.done) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
+
+function renderOversigt() {
+  const t = today();
+  const end = addDays(t, DAYS_AHEAD - 1);
+  const month = monthKey(t);
+  const spentMonth = S.entries.filter((e) => isSpend(e) && monthKey(e.day) === month).reduce((s, e) => s + e.amount, 0);
+  const openHusk = S.entries.filter((e) => e.kind === 'husk' && !e.done);
+  const overdue = openHusk.filter((e) => e.day && e.day < t).sort((a, b) => a.day.localeCompare(b.day));
+  const comingHusk = openHusk.filter((e) => e.day && e.day >= t && e.day <= end).length;
+  let h = `<div class="summary"><div class="lbl">Brugt i ${esc(MO[new Date().getMonth()].replace('.', ''))} på alle jobs</div>
+    <div class="big">${esc(money(spentMonth))}</div>
+    <div class="grid"><div><b>${comingHusk}</b>at huske de næste ${DAYS_AHEAD} dage</div><div><b>${overdue.length}</b>ikke nået endnu</div></div></div>`;
+  if (overdue.length) h += `<div class="alert">Ikke nået (${overdue.length})</div><div class="list">${overdue.map((e) => entryRow(e, { showDate: true })).join('')}</div>`;
+  let emptyRun = [];   // consecutive empty days are shown as one line
+  const flushEmpty = () => {
+    if (!emptyRun.length) return;
+    const a = emptyRun[0], b = emptyRun[emptyRun.length - 1];
+    const lbl = (d) => `${dayLabel(d).toLowerCase()} ${dateText(d)}`;
+    h += `<p class="empty-run">${emptyRun.length === 1 ? esc(lbl(a)) : `${esc(lbl(a))} til ${esc(lbl(b))}`}: intet</p>`;
+    emptyRun = [];
+  };
+  for (let i = 0; i < DAYS_AHEAD; i++) {
+    const d = addDays(t, i);
+    const items = S.entries.filter((e) => e.day === d).sort(byKindThenTime);
+    if (!items.length && i > 0) { emptyRun.push(d); continue; }
+    flushEmpty();
+    const spent = items.filter(isSpend).reduce((s, e) => s + e.amount, 0);
+    h += `<h3 class="day${i === 0 ? ' today' : ''}"><span>${esc(dayLabel(d))} <small>${esc(dateText(d))}</small></span>${spent ? `<small>${esc(money(spent))}</small>` : ''}</h3>`;
+    h += items.length ? `<div class="list">${items.map((e) => entryRow(e)).join('')}</div>` : '<p class="empty-day">Intet i dag</p>';
+  }
+  flushEmpty();
+  const later = openHusk.filter((e) => !e.day || e.day > end).length;
+  if (later) h += `<p class="muted" style="margin-top:20px">+ ${later} huskepunkt${later > 1 ? 'er' : ''} senere eller uden dato, se Huskeliste.</p>`;
+  return h;
+}
+
+function jobStats(id) {
+  const m = monthKey(today());
+  const es = S.entries.filter((e) => e.job_id === id);
+  const spend = es.filter(isSpend);
+  return {
+    total: spend.reduce((s, e) => s + e.amount, 0),
+    month: spend.filter((e) => monthKey(e.day) === m).reduce((s, e) => s + e.amount, 0),
+    count: spend.length,
+    open: es.filter((e) => e.kind === 'husk' && !e.done).length,
+  };
+}
+
+function renderJobs() {
+  const all = S.entries.filter(isSpend).reduce((s, e) => s + e.amount, 0);
+  let h = `<h2>Dine jobs</h2><div class="cards">`;
+  for (const j of sortedJobs()) {
+    const st = jobStats(j.id);
+    h += `<button class="card" style="--c:${j.color}" data-job="${j.id}">
+      <span><span class="nm">${esc(j.name)}</span>
+      <span class="nums" style="display:block">${st.count} køb${st.open ? ` · ${st.open} at huske` : ''}</span></span>
+      <span class="tot">${esc(money(st.total))}<small>Denne md. ${esc(money(st.month))}</small></span></button>`;
+  }
+  h += `</div><p class="muted" style="margin:16px 4px">Alle jobs i alt: <b>${esc(money(all))}</b></p>
+    <button class="btn block" id="new-job">+ Nyt job</button>`;
+  return h;
+}
+
+function groupByDay(list, desc = true) {
+  const groups = new Map();
+  for (const e of list) { const k = e.day || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  return [...groups.entries()].sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : desc ? b[0].localeCompare(a[0]) : a[0].localeCompare(b[0])));
+}
+
+function renderJob() {
+  const j = S.jobs.find((x) => x.id === S.jobId);
+  if (!j) { S.jobId = null; return renderJobs(); }
+  const st = jobStats(j.id);
+  const filters = [['alle', 'Alt'], ['koeb', 'Køb og kvitteringer'], ['husk', 'Husk']];
+  let list = S.entries.filter((e) => e.job_id === j.id);
+  if (S.jobFilter === 'koeb') list = list.filter((e) => e.kind !== 'husk');
+  if (S.jobFilter === 'husk') list = list.filter((e) => e.kind === 'husk');
+  let h = `<button class="back" id="back">‹ Alle jobs</button>
+    <div class="jobhead" style="--c:${j.color}"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <span class="nm">${esc(j.name)}</span><button class="btn" id="edit-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Ret</button></div>
+      <div class="grid"><div><b>${esc(money(st.total))}</b>I alt</div><div><b>${esc(money(st.month))}</b>Denne måned</div><div><b>${st.count}</b>Køb</div></div></div>
+    <div class="chips">${filters.map(([k, l]) => `<button class="chip${S.jobFilter === k ? ' on' : ''}" data-jf="${k}">${l}</button>`).join('')}</div>`;
+  if (!list.length) return h + '<p class="muted" style="margin:20px 4px">Intet her endnu. Tryk på <b>+ Tilføj</b> nederst.</p>';
+  for (const [d, items] of groupByDay(list)) {
+    const spent = items.filter(isSpend).reduce((s, e) => s + e.amount, 0);
+    h += `<h3 class="day${d === today() ? ' today' : ''}"><span>${d ? `${esc(dayLabel(d))} <small>${esc(dateText(d))}</small>` : 'Uden dato'}</span>${spent ? `<small>${esc(money(spent))}</small>` : ''}</h3>
+      <div class="list">${items.sort(byKindThenTime).map((e) => entryRow(e, { showJob: false })).join('')}</div>`;
+  }
+  return h;
+}
+
+function renderHusk() {
+  const t = today();
+  const chips = [['alle', 'Alle', null], ...sortedJobs().map((j) => [j.id, j.name, j.color])];
+  let list = S.entries.filter((e) => e.kind === 'husk');
+  if (S.huskJob !== 'alle') list = list.filter((e) => e.job_id === S.huskJob);
+  const open = list.filter((e) => !e.done);
+  const done = list.filter((e) => e.done).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
+  let h = `<h2>Huskeliste</h2><div class="chips">${chips.map(([k, l, c]) => `<button class="chip${S.huskJob === k ? ' on' : ''}" data-hj="${k}"${c ? ` style="--c:${c}"` : ''}>${c ? '<i></i>' : ''}${esc(l)}</button>`).join('')}</div>`;
+  if (!open.length) h += '<p class="muted" style="margin:20px 4px">Intet at huske. Godt gået.</p>';
+  const overdue = open.filter((e) => e.day && e.day < t);
+  if (overdue.length) h += `<div class="alert">Ikke nået (${overdue.length})</div><div class="list">${overdue.sort((a, b) => a.day.localeCompare(b.day)).map((e) => entryRow(e, { showDate: true })).join('')}</div>`;
+  for (const [d, items] of groupByDay(open.filter((e) => !e.day || e.day >= t), false)) {
+    h += `<h3 class="day${d === t ? ' today' : ''}"><span>${d ? `${esc(dayLabel(d))} <small>${esc(dateText(d))}</small>` : 'Uden dato'}</span></h3>
+      <div class="list">${items.sort(byKindThenTime).map((e) => entryRow(e)).join('')}</div>`;
+  }
+  if (done.length) h += `<details class="done-fold"><summary>Klaret (${done.length})</summary><div class="list">${done.slice(0, 50).map((e) => entryRow(e, { showDate: true })).join('')}</div></details>`;
+  return h;
+}
+
+function render() {
+  const main = $('main');
+  main.innerHTML = S.tab === 'oversigt' ? renderOversigt() : S.tab === 'husk' ? renderHusk() : S.jobId ? renderJob() : renderJobs();
+  document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
+  const t = today();
+  const n = S.entries.filter((e) => e.kind === 'husk' && !e.done && e.day && e.day <= t).length;
+  $('husk-badge').hidden = !n;
+  $('husk-badge').textContent = n;
+}
+
+// ---------- events in the lists ----------
+$('main').addEventListener('click', async (ev) => {
+  const check = ev.target.closest('[data-check]');
+  if (check) {
+    ev.stopPropagation();
+    const e = S.entries.find((x) => x.id === check.dataset.check);
+    if (!e) return;
+    e.done = !e.done;
+    render();
+    try { await B.saveEntry(e); } catch (err) { console.error(err); e.done = !e.done; render(); toast('Kunne ikke gemme. Prøv igen.', true); }
+    return;
+  }
+  const row = ev.target.closest('[data-entry]');
+  if (row) { openEntry(S.entries.find((x) => x.id === row.dataset.entry)); return; }
+  const card = ev.target.closest('[data-job]');
+  if (card) { S.jobId = card.dataset.job; S.jobFilter = 'alle'; render(); scrollTo(0, 0); return; }
+  const jf = ev.target.closest('[data-jf]');
+  if (jf) { S.jobFilter = jf.dataset.jf; render(); return; }
+  const hj = ev.target.closest('[data-hj]');
+  if (hj) { S.huskJob = hj.dataset.hj; render(); return; }
+  if (ev.target.closest('#back')) { S.jobId = null; render(); return; }
+  if (ev.target.closest('#edit-job')) { openJob(S.jobs.find((x) => x.id === S.jobId)); return; }
+  if (ev.target.closest('#new-job')) { openJob(null); return; }
+});
+
+document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => {
+  if (S.tab === b.dataset.tab && b.dataset.tab === 'jobs') S.jobId = null;
+  S.tab = b.dataset.tab;
+  render();
+  scrollTo(0, 0);
+}));
+
+// ---------- add / edit an entry ----------
+const E = { entry: null, job: null, kind: null, photo: null, newBlob: null, removeOld: false, busy: false };
+
+function paintEntryForm() {
+  $('e-jobs').innerHTML = sortedJobs().map((j) => `<button type="button" data-pick="${j.id}" style="--c:${j.color}" class="${E.job === j.id ? 'on' : ''}"><i></i>${esc(j.name)}</button>`).join('');
+  document.querySelectorAll('#e-kinds button').forEach((b) => b.classList.toggle('on', b.dataset.kind === E.kind));
+  const ready = E.job && E.kind;
+  $('e-fields').hidden = !ready;
+  $('e-save').disabled = !ready;
+  $('e-save').style.opacity = ready ? 1 : 0.5;
+  if (!ready) return;
+  const husk = E.kind === 'husk';
+  $('e-text-l').textContent = husk ? 'Hvad skal du huske?' : E.kind === 'koeb' ? 'Hvad har du købt?' : 'Hvad er kvitteringen for? (valgfrit)';
+  $('e-text').placeholder = husk ? 'Fx køb skruer, ring til ejeren' : E.kind === 'koeb' ? 'Fx maling, 2 spande' : 'Fx Silvan';
+  $('e-amount-w').hidden = husk;
+  $('e-photo-w').hidden = husk;
+  $('e-photo-l').textContent = (E.newBlob || E.photo) ? 'Tag nyt billede' : 'Tag billede';
+  $('e-photo-rm').hidden = !(E.newBlob || E.photo);
+}
+
+async function showPhotoPreview() {
+  const img = $('e-photo-img');
+  if (E.newBlob) { img.src = URL.createObjectURL(E.newBlob); img.hidden = false; return; }
+  if (E.photo) { img.hidden = false; img.src = ''; try { img.src = await B.photoUrl(E.photo); } catch { img.hidden = true; } return; }
+  img.hidden = true; img.removeAttribute('src');
+}
+
+function openEntry(entry) {
+  const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJob !== 'alle') ? S.huskJob : null;
+  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? entry.kind : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false });
+  $('e-title').textContent = entry ? 'Ret' : 'Tilføj';
+  $('e-text').value = entry?.title || '';
+  $('e-amount').value = amountText(entry?.amount);
+  $('e-day').value = entry ? (entry.day || '') : today();
+  $('e-photo-in').value = '';
+  $('e-del').hidden = !entry;
+  if (entry) armDelete($('e-del'), 'Slet', deleteCurrentEntry);
+  paintEntryForm();
+  showPhotoPreview();
+  $('d-entry').showModal();
+  $('d-entry').scrollTop = 0;
+}
+
+$('e-jobs').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-pick]');
+  if (!b) return;
+  E.job = b.dataset.pick;
+  paintEntryForm();
+});
+$('e-kinds').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-kind]');
+  if (!b) return;
+  const first = !E.kind;
+  E.kind = b.dataset.kind;
+  paintEntryForm();
+  if (first && E.job && !E.entry) setTimeout(() => (E.kind === 'kvittering' ? $('e-amount') : $('e-text')).focus(), 50);
+});
+$('e-photo-in').addEventListener('change', async () => {
+  const f = $('e-photo-in').files[0];
+  if (!f) return;
+  try { E.newBlob = await shrinkPhoto(f); } catch { E.newBlob = f; }
+  paintEntryForm();
+  showPhotoPreview();
+});
+$('e-photo-rm').addEventListener('click', () => {
+  if (E.newBlob) E.newBlob = null; else if (E.photo) { E.removeOld = true; E.photo = null; }
+  $('e-photo-in').value = '';
+  paintEntryForm();
+  showPhotoPreview();
+});
+$('e-photo-img').addEventListener('click', () => { if ($('e-photo-img').src) showPhoto($('e-photo-img').src); });
+$('e-cancel').addEventListener('click', () => $('d-entry').close());
+
+$('e-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (E.busy || !E.job || !E.kind) return;
+  const husk = E.kind === 'husk';
+  const title = $('e-text').value.trim();
+  const amount = husk ? null : parseAmount($('e-amount').value);
+  const day = $('e-day').value || null;
+  if (Number.isNaN(amount)) { toast('Beløbet kan ikke læses. Skriv fx 249,95', true); $('e-amount').focus(); return; }
+  if (!husk && !day) { toast('Vælg en dato', true); return; }
+  if (husk && !title) { toast('Skriv hvad du skal huske', true); $('e-text').focus(); return; }
+  if (E.kind === 'koeb' && !title && amount == null) { toast('Skriv hvad du har købt', true); $('e-text').focus(); return; }
+  if (E.kind === 'kvittering' && !title && amount == null && !E.newBlob && !E.photo) { toast('Tag et billede eller skriv beløbet', true); return; }
+  E.busy = true;
+  $('e-save').textContent = 'Gemmer...';
+  const oldPhoto = E.entry?.photo || null;
+  try {
+    let photo = husk ? null : E.photo;
+    if (!husk && E.newBlob) photo = await B.upload(E.newBlob);
+    const e = { ...(E.entry || { id: uid(), done: false, created_at: new Date().toISOString() }), job_id: E.job, kind: E.kind, day, title, amount, photo };
+    if (husk) e.amount = null; else e.done = false;
+    await B.saveEntry(e);
+    if (oldPhoto && oldPhoto !== photo) { try { await B.removePhoto(oldPhoto); } catch (err) { console.warn(err); } }
+    const i = S.entries.findIndex((x) => x.id === e.id);
+    if (i < 0) S.entries.push(e); else S.entries[i] = e;
+    $('d-entry').close();
+    render();
+    toast(E.entry ? 'Ændret' : `Gemt under ${jobOf(e.job_id).name}`);
+  } catch (err) {
+    console.error(err);
+    toast('Kunne ikke gemme. Tjek internettet og prøv igen.', true);
+  } finally {
+    E.busy = false;
+    $('e-save').textContent = 'Gem';
+  }
+});
+
+async function deleteCurrentEntry() {
+  const e = E.entry;
+  try {
+    await B.deleteEntry(e);
+    S.entries = S.entries.filter((x) => x.id !== e.id);
+    $('d-entry').close();
+    render();
+    toast('Slettet');
+  } catch (err) { console.error(err); toast('Kunne ikke slette. Prøv igen.', true); }
+}
+
+// ---------- jobs ----------
+const J = { job: null, color: null };
+function paintColors() {
+  $('j-colors').innerHTML = COLORS.map((c) => `<button type="button" data-color="${c}" style="--c:${c}" class="${J.color === c ? 'on' : ''}" aria-label="Farve ${c}"></button>`).join('');
+}
+function openJob(job) {
+  J.job = job;
+  J.color = job?.color || COLORS.find((c) => !S.jobs.some((j) => j.color === c)) || COLORS[0];
+  $('j-title').textContent = job ? 'Ret job' : 'Nyt job';
+  $('j-name').value = job?.name || '';
+  $('j-del').hidden = !job;
+  if (job) {
+    const n = S.entries.filter((e) => e.job_id === job.id).length;
+    armDelete($('j-del'), n ? `Slet job og dets ${n} poster` : 'Slet job', deleteCurrentJob);
+  }
+  paintColors();
+  $('d-job').showModal();
+}
+$('j-colors').addEventListener('click', (ev) => { const b = ev.target.closest('[data-color]'); if (b) { J.color = b.dataset.color; paintColors(); } });
+$('j-cancel').addEventListener('click', () => $('d-job').close());
+$('j-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const name = $('j-name').value.trim();
+  if (!name) return;
+  const j = J.job ? { ...J.job, name, color: J.color } : { id: uid(), name, color: J.color, sort: Math.max(-1, ...S.jobs.map((x) => x.sort)) + 1 };
+  try {
+    await B.saveJob(j);
+    const i = S.jobs.findIndex((x) => x.id === j.id);
+    if (i < 0) S.jobs.push(j); else S.jobs[i] = j;
+    $('d-job').close();
+    render();
+    toast('Gemt');
+  } catch (err) { console.error(err); toast('Kunne ikke gemme. Prøv igen.', true); }
+});
+async function deleteCurrentJob() {
+  const j = J.job;
+  const photos = S.entries.filter((e) => e.job_id === j.id && e.photo).map((e) => e.photo);
+  try {
+    await B.deleteJob(j.id, photos);
+    S.jobs = S.jobs.filter((x) => x.id !== j.id);
+    S.entries = S.entries.filter((e) => e.job_id !== j.id);
+    S.jobId = null;
+    $('d-job').close();
+    render();
+    toast('Job slettet');
+  } catch (err) { console.error(err); toast('Kunne ikke slette. Prøv igen.', true); }
+}
+
+// ---------- photo viewer ----------
+function showPhoto(src) { $('p-img').src = src; $('d-photo').showModal(); }
+$('p-close').addEventListener('click', () => $('d-photo').close());
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); });
+
+$('fab').addEventListener('click', () => openEntry(null));
+
+// ---------- login ----------
+function showApp() { $('login').hidden = true; $('app').hidden = false; reload(); }
+function showLogin() { $('app').hidden = true; $('login').hidden = false; }
+
+$('login-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('l-err').textContent = '';
+  $('l-btn').disabled = true;
+  $('l-btn').textContent = 'Logger ind...';
+  try {
+    const ok = await B.login($('l-name').value, $('l-pass').value);
+    if (ok) { $('l-pass').value = ''; showApp(); }
+    else $('l-err').textContent = 'Forkert navn eller adgangskode';
+  } catch (err) {
+    console.error(err);
+    $('l-err').textContent = err.message === 'noaccess' ? 'Denne konto har ikke adgang til AMR' : 'Ingen forbindelse. Prøv igen.';
+  } finally {
+    $('l-btn').disabled = false;
+    $('l-btn').textContent = 'Log ind';
+  }
+});
+$('logout').addEventListener('click', async () => { await B.logout(); location.reload(); });
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden && !document.querySelector('dialog[open]')) reload(); });
+
+(async () => {
+  try {
+    await B.init();
+    if (await B.session()) showApp(); else showLogin();
+  } catch (err) {
+    console.error(err);
+    showLogin();
+    $('l-err').textContent = 'Ingen forbindelse. Prøv igen.';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d2b4f"/>
+      <stop offset="1" stop-color="#0f1730"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3263b"/>
+      <stop offset="1" stop-color="#9c0d1d"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd76a"/>
+      <stop offset="1" stop-color="#e09a1b"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff7a1a"/>
+      <stop offset="1" stop-color="#ffd23f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- shield -->
+  <path d="M256 44 L436 102 V246 C436 356 360 432 256 470 C152 432 76 356 76 246 V102 Z"
+        fill="url(#red)" stroke="url(#gold)" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M256 70 L412 120 V246 C412 342 346 408 256 442 C166 408 100 342 100 246 V120 Z"
+        fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+  <!-- flame -->
+  <path d="M256 96 C274 122 300 140 294 172 C290 192 274 204 256 204 C238 204 222 192 218 172 C213 148 234 136 236 114 C246 126 250 136 256 146 C262 130 262 114 256 96 Z"
+        fill="url(#flame)"/>
+  <path d="M256 150 C264 162 274 172 270 186 C268 195 262 200 256 200 C250 200 244 195 242 186 C239 175 250 168 256 150 Z"
+        fill="#fff3c4"/>
+  <!-- monogram -->
+  <text x="256" y="334" text-anchor="middle" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif"
+        font-weight="900" font-size="118" letter-spacing="2" fill="#ffffff">AMR</text>
+  <!-- ladder rungs as underline -->
+  <g stroke="#f2b632" stroke-width="8" stroke-linecap="round">
+    <line x1="168" y1="364" x2="344" y2="364"/>
+    <line x1="168" y1="396" x2="344" y2="396"/>
+    <line x1="196" y1="364" x2="196" y2="396"/>
+    <line x1="241" y1="364" x2="241" y2="396"/>
+    <line x1="287" y1="364" x2="287" y2="396"/>
+    <line x1="316" y1="364" x2="316" y2="396"/>
+  </g>
+</svg>
