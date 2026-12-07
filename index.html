@@ -93,6 +93,9 @@ nav.tabs .badge { position: absolute; top: 8px; left: calc(50% + 8px); backgroun
 .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef0f5; color: var(--muted);
   margin-left: 6px; vertical-align: 2px }
 .pill.photo { background: #fff4d6; color: #8a5a00 }
+.row .note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; white-space: pre-line }
+textarea#e-note { width: 100%; min-height: 84px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 17px; resize: vertical }
+textarea#e-note:focus { outline: none; border-color: var(--navy) }
 .star { flex: none; width: 38px; height: 38px; margin-right: -4px; display: flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; color: #c3c8d4 }
 .star.on { color: #e9a400 }
 .row.starred { background: #fffbea }
@@ -218,6 +221,8 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
         <label class="f" for="e-amount">Beløb i kr.</label>
         <input id="e-amount" inputmode="decimal" autocomplete="off" placeholder="0,00">
       </div>
+      <label class="f" for="e-note">Note (valgfrit)</label>
+      <textarea id="e-note" maxlength="500" rows="3" autocapitalize="sentences" placeholder="Fx til hylden bag disken"></textarea>
       <label class="f" for="e-day">Dato</label>
       <input id="e-day" type="date">
       <div id="e-photo-w">
@@ -414,7 +419,7 @@ const liveBackend = {
   async all() {
     const [j, e] = await Promise.all([
       sb.from('amr_jobs').select('id,name,color,sort').order('sort'),
-      sb.from('amr_entries').select('id,job_id,kind,day,title,amount,done,photo,starred,created_at'),
+      sb.from('amr_entries').select('id,job_id,kind,day,title,amount,done,photo,starred,note,created_at'),
     ]);
     if (j.error) throw j.error;
     if (e.error) throw e.error;
@@ -427,7 +432,7 @@ const liveBackend = {
     if (photos.length) await sb.storage.from(CONFIG.bucket).remove(photos);
   },
   async saveEntry(e) {
-    const { error } = await sb.from('amr_entries').upsert({ id: e.id, job_id: e.job_id, kind: e.kind, day: e.day, title: e.title, amount: e.amount, done: e.done, photo: e.photo, starred: !!e.starred });
+    const { error } = await sb.from('amr_entries').upsert({ id: e.id, job_id: e.job_id, kind: e.kind, day: e.day, title: e.title, amount: e.amount, done: e.done, photo: e.photo, starred: !!e.starred, note: e.note || null });
     if (error) throw error;
   },
   async deleteEntry(e) {
@@ -490,7 +495,7 @@ function entryRow(e, { showJob = true, showDate = false } = {}) {
   return `<button class="row${e.kind === 'husk' && e.done ? ' done' : ''}${e.starred ? ' starred' : ''}" data-entry="${e.id}">
     <span class="bar" style="background:${j.color}"></span>
     <span class="main">${sub ? `<span class="job">${sub}</span><br>` : ''}<span class="ttl">${esc(title)}</span>
-      <span class="pill">${KIND[e.kind]}</span>${e.photo ? '<span class="pill photo">Foto</span>' : ''}</span>
+      <span class="pill">${KIND[e.kind]}</span>${e.photo ? '<span class="pill photo">Foto</span>' : ''}${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}</span>
     <span class="star${e.starred ? ' on' : ''}" data-star="${e.id}" role="button" aria-pressed="${!!e.starred}" aria-label="Stjerne">${e.starred ? '★' : '☆'}</span>
     ${right}</button>`;
 }
@@ -725,6 +730,7 @@ function openEntry(entry) {
   $('e-title').textContent = entry ? 'Ret' : 'Tilføj';
   $('e-text').value = entry?.title || '';
   $('e-amount').value = amountText(entry?.amount);
+  $('e-note').value = entry?.note || '';
   $('e-day').value = entry ? (entry.day || '') : today();
   $('e-photo-in').value = '';
   $('e-del').hidden = !entry;
@@ -770,6 +776,7 @@ $('e-form').addEventListener('submit', async (ev) => {
   if (E.busy || !E.job || !E.kind) return;
   const husk = E.kind === 'husk';
   const title = $('e-text').value.trim();
+  const note = $('e-note').value.trim().slice(0, 500) || null;
   const amount = husk ? null : parseAmount($('e-amount').value);
   const day = $('e-day').value || null;
   if (Number.isNaN(amount)) { toast('Beløbet kan ikke læses. Skriv fx 249,95', true); $('e-amount').focus(); return; }
@@ -782,7 +789,7 @@ $('e-form').addEventListener('submit', async (ev) => {
   try {
     let photo = husk ? null : E.photo;
     if (!husk && E.newBlob) photo = await B.upload(E.newBlob);
-    const e = { ...(E.entry || { id: uid(), done: false, created_at: new Date().toISOString() }), job_id: E.job, kind: E.kind, day, title, amount, photo, starred: E.starred };
+    const e = { ...(E.entry || { id: uid(), done: false, created_at: new Date().toISOString() }), job_id: E.job, kind: E.kind, day, title, amount, photo, starred: E.starred, note };
     if (husk) e.amount = null; else e.done = false;
     await B.saveEntry(e);
     if (oldPhoto && oldPhoto !== photo) { try { await B.removePhoto(oldPhoto); } catch (err) { console.warn(err); } }
