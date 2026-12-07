@@ -120,9 +120,8 @@ nav.tabs .badge { position: absolute; top: 8px; left: calc(50% + 8px); backgroun
 .jobhead .grid div { background: rgba(0,0,0,.16); border-radius: 12px; padding: 8px 10px; font-size: 13px }
 .jobhead .grid b { display: block; font-size: 18px; font-variant-numeric: tabular-nums }
 .back { color: var(--navy); font-weight: 700; padding: 8px 2px; margin-bottom: 6px }
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none }
-.chips::-webkit-scrollbar { display: none }
-.chip { flex: none; min-height: 42px; padding: 8px 14px; border-radius: 999px; background: #fff; border: 2px solid var(--line); font-weight: 600; font-size: 16px;
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 10px }
+.chip { flex: none; min-height: 40px; padding: 6px 12px; border-radius: 999px; background: #fff; border: 2px solid var(--line); font-weight: 600; font-size: 15px;
   display: flex; align-items: center; gap: 8px }
 .chip i { width: 14px; height: 14px; border-radius: 50%; background: var(--c) }
 .chip.on { background: var(--navy); border-color: var(--navy); color: #fff }
