@@ -93,6 +93,15 @@ nav.tabs .badge { position: absolute; top: 8px; left: calc(50% + 8px); backgroun
 .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef0f5; color: var(--muted);
   margin-left: 6px; vertical-align: 2px }
 .pill.photo { background: #fff4d6; color: #8a5a00 }
+.star { flex: none; width: 38px; height: 38px; margin-right: -4px; display: flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; color: #c3c8d4 }
+.star.on { color: #e9a400 }
+.row.starred { background: #fffbea }
+h3.day.fold { cursor: pointer; user-select: none; -webkit-user-select: none }
+h3.day.fold .caret { display: inline-block; width: 18px; color: var(--muted); font-size: 14px; transition: transform .15s }
+h3.day.fold.closed .caret { transform: rotate(-90deg) }
+.folded-sum { color: var(--muted); font-size: 15px; margin: 0 4px; font-weight: 500 }
+#e-star { min-height: 44px; padding: 8px 14px; border-radius: 12px; background: #fff; border: 2px solid var(--line); font-weight: 700; font-size: 16px }
+#e-star.on { background: #fff4d6; border-color: #e9a400; color: #8a5a00 }
 .check { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 3px solid #c3c8d4; display: flex; align-items: center; justify-content: center; background: #fff }
 .check.on { background: var(--ok); border-color: var(--ok) }
 .check.on::after { content: ""; width: 12px; height: 18px; border: solid #fff; border-width: 0 4px 4px 0; transform: rotate(45deg) translate(-1px,-2px) }
@@ -194,7 +203,7 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
 
 <dialog id="d-entry">
   <form class="sheet" id="e-form" method="dialog">
-    <h2 id="e-title">Tilføj</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px"><h2 id="e-title" style="margin:0">Tilføj</h2><button type="button" id="e-star">☆ Stjerne</button></div>
     <label class="f" style="margin-top:0">Hvilket job?</label>
     <div class="jobpick" id="e-jobs"></div>
     <label class="f">Hvad vil du tilføje?</label>
@@ -405,7 +414,7 @@ const liveBackend = {
   async all() {
     const [j, e] = await Promise.all([
       sb.from('amr_jobs').select('id,name,color,sort').order('sort'),
-      sb.from('amr_entries').select('id,job_id,kind,day,title,amount,done,photo,created_at'),
+      sb.from('amr_entries').select('id,job_id,kind,day,title,amount,done,photo,starred,created_at'),
     ]);
     if (j.error) throw j.error;
     if (e.error) throw e.error;
@@ -418,7 +427,7 @@ const liveBackend = {
     if (photos.length) await sb.storage.from(CONFIG.bucket).remove(photos);
   },
   async saveEntry(e) {
-    const { error } = await sb.from('amr_entries').upsert({ id: e.id, job_id: e.job_id, kind: e.kind, day: e.day, title: e.title, amount: e.amount, done: e.done, photo: e.photo });
+    const { error } = await sb.from('amr_entries').upsert({ id: e.id, job_id: e.job_id, kind: e.kind, day: e.day, title: e.title, amount: e.amount, done: e.done, photo: e.photo, starred: !!e.starred });
     if (error) throw error;
   },
   async deleteEntry(e) {
@@ -442,7 +451,16 @@ const liveBackend = {
 const B = DEMO ? demoBackend : liveBackend;
 
 // ---------- state ----------
-const S = { jobs: [], entries: [], tab: 'oversigt', jobId: null, jobFilter: 'alle', huskJob: 'alle' };
+// view choices remembered on this phone: chosen jobs in Huskeliste, star filter, folded days in Oversigt
+const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const S = { jobs: [], entries: [], tab: 'oversigt', jobId: null, jobFilter: 'alle',
+  huskJobs: new Set(loadJSON('amr-husk-jobs', [])), huskStar: !!loadJSON('amr-husk-star', false),
+  folded: new Set(loadJSON('amr-folded', []).filter((d) => d >= today())) };
+const saveView = () => {
+  localStorage.setItem('amr-husk-jobs', JSON.stringify([...S.huskJobs]));
+  localStorage.setItem('amr-husk-star', JSON.stringify(S.huskStar));
+  localStorage.setItem('amr-folded', JSON.stringify([...S.folded]));
+};
 const jobOf = (id) => S.jobs.find((j) => j.id === id) || { name: '(slettet job)', color: '#999' };
 const sortedJobs = () => [...S.jobs].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'da'));
 
@@ -469,14 +487,15 @@ function entryRow(e, { showJob = true, showDate = false } = {}) {
   const sub = [showJob ? `<span style="color:${j.color}">${esc(j.name)}</span>` : '', showDate && e.day ? `<span class="muted">${esc(dateText(e.day))}</span>` : '']
     .filter(Boolean).join(' · ');
   const title = e.title || KIND[e.kind];
-  return `<button class="row${e.kind === 'husk' && e.done ? ' done' : ''}" data-entry="${e.id}">
+  return `<button class="row${e.kind === 'husk' && e.done ? ' done' : ''}${e.starred ? ' starred' : ''}" data-entry="${e.id}">
     <span class="bar" style="background:${j.color}"></span>
     <span class="main">${sub ? `<span class="job">${sub}</span><br>` : ''}<span class="ttl">${esc(title)}</span>
       <span class="pill">${KIND[e.kind]}</span>${e.photo ? '<span class="pill photo">Foto</span>' : ''}</span>
+    <span class="star${e.starred ? ' on' : ''}" data-star="${e.id}" role="button" aria-pressed="${!!e.starred}" aria-label="Stjerne">${e.starred ? '★' : '☆'}</span>
     ${right}</button>`;
 }
 const kindOrder = { husk: 0, koeb: 1, kvittering: 1 };
-const byKindThenTime = (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || (a.done - b.done) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
+const byKindThenTime = (a, b) => (!!b.starred - !!a.starred) || kindOrder[a.kind] - kindOrder[b.kind] || (a.done - b.done) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
 
 function renderOversigt() {
   const t = today();
@@ -506,8 +525,16 @@ function renderOversigt() {
     if (!items.length && i > 0) { emptyRun.push(d); continue; }
     flushEmpty();
     const spent = items.filter(isSpend).reduce((s, e) => s + e.amount, 0);
-    h += `<h3 class="day${i === 0 ? ' today' : ''}"><span>${esc(dayLabel(d))} <small>${esc(dateText(d))}</small></span>${spent ? `<small>${esc(money(spent))}</small>` : ''}</h3>`;
-    h += items.length ? `<div class="list">${items.map((e) => entryRow(e)).join('')}</div>` : '<p class="empty-day">Intet i dag</p>';
+    if (!items.length) {
+      h += `<h3 class="day today"><span>${esc(dayLabel(d))} <small>${esc(dateText(d))}</small></span></h3><p class="empty-day">Intet i dag</p>`;
+      continue;
+    }
+    const closed = S.folded.has(d);
+    h += `<h3 class="day fold${i === 0 ? ' today' : ''}${closed ? ' closed' : ''}" data-fold="${d}" role="button" aria-expanded="${!closed}"><span><span class="caret">▼</span>${esc(dayLabel(d))} <small>${esc(dateText(d))}</small></span>${spent ? `<small>${esc(money(spent))}</small>` : ''}</h3>`;
+    const stars = items.filter((e) => e.starred).length;
+    h += closed
+      ? `<p class="folded-sum">${items.length} punkt${items.length > 1 ? 'er' : ''}${stars ? ` · ${stars} ★` : ''} · tryk for at vise</p>`
+      : `<div class="list">${items.map((e) => entryRow(e)).join('')}</div>`;
   }
   flushEmpty();
   const later = openHusk.filter((e) => !e.day || e.day > end).length;
@@ -580,13 +607,18 @@ function renderJob() {
 
 function renderHusk() {
   const t = today();
-  const chips = [['alle', 'Alle', null], ...sortedJobs().map((j) => [j.id, j.name, j.color])];
+  for (const id of [...S.huskJobs]) if (!S.jobs.some((j) => j.id === id)) S.huskJobs.delete(id);
+  const all = !S.huskJobs.size && !S.huskStar;
   let list = S.entries.filter((e) => e.kind === 'husk');
-  if (S.huskJob !== 'alle') list = list.filter((e) => e.job_id === S.huskJob);
+  if (S.huskJobs.size) list = list.filter((e) => S.huskJobs.has(e.job_id));
+  if (S.huskStar) list = list.filter((e) => e.starred);
   const open = list.filter((e) => !e.done);
   const done = list.filter((e) => e.done).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
-  let h = `<h2>Huskeliste</h2><div class="chips">${chips.map(([k, l, c]) => `<button class="chip${S.huskJob === k ? ' on' : ''}" data-hj="${k}"${c ? ` style="--c:${c}"` : ''}>${c ? '<i></i>' : ''}${esc(l)}</button>`).join('')}</div>`;
-  if (!open.length) h += '<p class="muted" style="margin:20px 4px">Intet at huske. Godt gået.</p>';
+  let h = `<h2>Huskeliste</h2><div class="chips">
+    <button class="chip${all ? ' on' : ''}" data-hj="alle">Alle</button>
+    <button class="chip${S.huskStar ? ' on' : ''}" data-hj="star">★ Stjerne</button>
+    ${sortedJobs().map((j) => `<button class="chip${S.huskJobs.has(j.id) ? ' on' : ''}" data-hj="${j.id}" style="--c:${j.color}"><i></i>${esc(j.name)}</button>`).join('')}</div>`;
+  if (!open.length) h += `<p class="muted" style="margin:20px 4px">${all ? 'Intet at huske. Godt gået.' : 'Intet at huske for det valgte.'}</p>`;
   const overdue = open.filter((e) => e.day && e.day < t);
   if (overdue.length) h += `<div class="alert">Ikke nået (${overdue.length})</div><div class="list">${overdue.sort((a, b) => a.day.localeCompare(b.day)).map((e) => entryRow(e, { showDate: true })).join('')}</div>`;
   for (const [d, items] of groupByDay(open.filter((e) => !e.day || e.day >= t), false)) {
@@ -619,6 +651,18 @@ $('main').addEventListener('click', async (ev) => {
     try { await B.saveEntry(e); } catch (err) { console.error(err); e.done = !e.done; render(); toast('Kunne ikke gemme. Prøv igen.', true); }
     return;
   }
+  const star = ev.target.closest('[data-star]');
+  if (star) {
+    ev.stopPropagation();
+    const e = S.entries.find((x) => x.id === star.dataset.star);
+    if (!e) return;
+    e.starred = !e.starred;
+    render();
+    try { await B.saveEntry(e); } catch (err) { console.error(err); e.starred = !e.starred; render(); toast('Kunne ikke gemme. Prøv igen.', true); }
+    return;
+  }
+  const fold = ev.target.closest('[data-fold]');
+  if (fold) { const d = fold.dataset.fold; if (S.folded.has(d)) S.folded.delete(d); else S.folded.add(d); saveView(); render(); return; }
   const row = ev.target.closest('[data-entry]');
   if (row) { openEntry(S.entries.find((x) => x.id === row.dataset.entry)); return; }
   const card = ev.target.closest('[data-job]');
@@ -626,7 +670,13 @@ $('main').addEventListener('click', async (ev) => {
   const jf = ev.target.closest('[data-jf]');
   if (jf) { S.jobFilter = jf.dataset.jf; render(); return; }
   const hj = ev.target.closest('[data-hj]');
-  if (hj) { S.huskJob = hj.dataset.hj; render(); return; }
+  if (hj) {
+    const k = hj.dataset.hj;
+    if (k === 'alle') { S.huskJobs.clear(); S.huskStar = false; }
+    else if (k === 'star') S.huskStar = !S.huskStar;
+    else if (S.huskJobs.has(k)) S.huskJobs.delete(k); else S.huskJobs.add(k);
+    saveView(); render(); return;
+  }
   if (ev.target.closest('#back')) { S.jobId = null; render(); return; }
   if (ev.target.closest('#edit-job')) { openJob(S.jobs.find((x) => x.id === S.jobId)); return; }
   if (ev.target.closest('#new-job')) { openJob(null); return; }
@@ -640,7 +690,9 @@ document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('
 }));
 
 // ---------- add / edit an entry ----------
-const E = { entry: null, job: null, kind: null, photo: null, newBlob: null, removeOld: false, busy: false };
+const E = { entry: null, job: null, kind: null, photo: null, newBlob: null, removeOld: false, busy: false, starred: false };
+const paintStar = () => { $('e-star').classList.toggle('on', E.starred); $('e-star').textContent = E.starred ? '★ Stjerne' : '☆ Stjerne'; };
+$('e-star').addEventListener('click', () => { E.starred = !E.starred; paintStar(); });
 
 function paintEntryForm() {
   $('e-jobs').innerHTML = sortedJobs().map((j) => `<button type="button" data-pick="${j.id}" style="--c:${j.color}" class="${E.job === j.id ? 'on' : ''}"><i></i>${esc(j.name)}</button>`).join('');
@@ -667,8 +719,9 @@ async function showPhotoPreview() {
 }
 
 function openEntry(entry) {
-  const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJob !== 'alle') ? S.huskJob : null;
-  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false });
+  const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJobs.size === 1) ? [...S.huskJobs][0] : null;
+  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false, starred: !!entry?.starred });
+  paintStar();
   $('e-title').textContent = entry ? 'Ret' : 'Tilføj';
   $('e-text').value = entry?.title || '';
   $('e-amount').value = amountText(entry?.amount);
@@ -729,7 +782,7 @@ $('e-form').addEventListener('submit', async (ev) => {
   try {
     let photo = husk ? null : E.photo;
     if (!husk && E.newBlob) photo = await B.upload(E.newBlob);
-    const e = { ...(E.entry || { id: uid(), done: false, created_at: new Date().toISOString() }), job_id: E.job, kind: E.kind, day, title, amount, photo };
+    const e = { ...(E.entry || { id: uid(), done: false, created_at: new Date().toISOString() }), job_id: E.job, kind: E.kind, day, title, amount, photo, starred: E.starred };
     if (husk) e.amount = null; else e.done = false;
     await B.saveEntry(e);
     if (oldPhoto && oldPhoto !== photo) { try { await B.removePhoto(oldPhoto); } catch (err) { console.warn(err); } }
