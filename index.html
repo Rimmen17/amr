@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#b3121f">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AMR">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -294,7 +295,7 @@ const parseAmount = (s) => {
   const n = Number(t);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 };
-const amountText = (n) => (n == null ? '' : String(n).replace('.', ','));
+const amountText = (n) => (n == null ? '' : (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')));
 const nameToEmail = (n) => String(n).normalize('NFC').trim().toLowerCase().replaceAll('æ', 'ae').replaceAll('ø', 'oe').replaceAll('å', 'aa').replace(/\s+/g, '.') + '@' + CONFIG.loginDomain;
 const isSpend = (e) => e.kind !== 'husk' && e.amount != null;
 const monthKey = (s) => s.slice(0, 7);
