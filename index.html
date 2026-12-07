@@ -68,7 +68,7 @@ h2.part { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; col
 
 /* tabs */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: #fff; border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom) }
+  display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom) }
 nav.tabs button { height: var(--tabs-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   font-size: 14px; font-weight: 600; color: var(--muted); position: relative }
 nav.tabs button svg { width: 28px; height: 28px }
@@ -96,6 +96,23 @@ nav.tabs .badge { position: absolute; top: 8px; left: calc(50% + 8px); backgroun
 .row .note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; white-space: pre-line }
 textarea#e-note { width: 100%; min-height: 84px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 17px; resize: vertical }
 textarea#e-note:focus { outline: none; border-color: var(--navy) }
+.cal-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px }
+.cal-head h2 { flex: 1; margin: 0; text-align: center; font-size: 21px }
+.cal-nav { min-width: 44px; height: 44px; border-radius: 12px; background: #fff; border: 2px solid var(--line); font-size: 22px; font-weight: 700; padding: 0 10px }
+.cal-nav.txt { font-size: 15px }
+.cal { display: grid; grid-template-columns: 26px repeat(7, 1fr); gap: 3px }
+.cal .wk, .cal .dn { font-size: 12px; color: var(--muted); text-align: center; font-weight: 700; align-self: center }
+.cal .dn { padding: 2px 0 4px }
+.cday { min-height: 54px; border-radius: 10px; background: #fff; display: flex; flex-direction: column; align-items: center; padding: 4px 1px 5px; gap: 4px;
+  border: 2px solid transparent; position: relative; box-shadow: 0 1px 2px rgba(20,25,40,.06) }
+.cday .n { font-size: 15px; font-weight: 700; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50% }
+.cday.other { opacity: .45 }
+.cday.today .n { color: #fff; background: var(--red) }
+.cday.sel { border-color: var(--navy) }
+.cday.overdue { box-shadow: inset 0 -4px 0 var(--danger) }
+.cday .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 0 2px }
+.cday .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--c) }
+.cday .st { position: absolute; top: 0; right: 3px; font-size: 12px; color: #e9a400 }
 .star { flex: none; width: 38px; height: 38px; margin-right: -4px; display: flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; color: #c3c8d4 }
 .star.on { color: #e9a400 }
 .row.starred { background: #fffbea }
@@ -198,7 +215,8 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
   <main id="main"><p class="loading">Henter...</p></main>
   <button id="fab" type="button" aria-label="Tilføj"><span>+</span> Tilføj</button>
   <nav class="tabs">
-    <button data-tab="oversigt" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Oversigt</button>
+    <button data-tab="oversigt" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Oversigt</button>
+    <button data-tab="kalender"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7.5 13h.01M12 13h.01M16.5 13h.01M7.5 17h.01M12 17h.01"/></svg>Kalender</button>
     <button data-tab="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>Jobs</button>
     <button data-tab="husk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>Huskeliste<span class="badge" id="husk-badge" hidden></span></button>
   </nav>
@@ -460,11 +478,13 @@ const B = DEMO ? demoBackend : liveBackend;
 const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const S = { jobs: [], entries: [], tab: 'oversigt', jobId: null, jobFilter: 'alle',
   huskJobs: new Set(loadJSON('amr-husk-jobs', [])), huskStar: !!loadJSON('amr-husk-star', false),
-  folded: new Set(loadJSON('amr-folded', []).filter((d) => d >= today())) };
+  folded: new Set(loadJSON('amr-folded', []).filter((d) => d >= today())),
+  calMonth: today().slice(0, 7), calDay: today(), calJobs: new Set(loadJSON('amr-cal-jobs', [])) };
 const saveView = () => {
   localStorage.setItem('amr-husk-jobs', JSON.stringify([...S.huskJobs]));
   localStorage.setItem('amr-husk-star', JSON.stringify(S.huskStar));
   localStorage.setItem('amr-folded', JSON.stringify([...S.folded]));
+  localStorage.setItem('amr-cal-jobs', JSON.stringify([...S.calJobs]));
 };
 const jobOf = (id) => S.jobs.find((j) => j.id === id) || { name: '(slettet job)', color: '#999' };
 const sortedJobs = () => [...S.jobs].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'da'));
@@ -634,9 +654,51 @@ function renderHusk() {
   return h;
 }
 
+const MONTHS = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
+const isoWeek = (s) => {
+  const d = parseDay(s); const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7));
+  const w1 = new Date(t.getFullYear(), 0, 4);
+  return 1 + Math.round(((t - w1) / 86400000 - 3 + ((w1.getDay() + 6) % 7)) / 7);
+};
+function renderKalender() {
+  for (const id of [...S.calJobs]) if (!S.jobs.some((j) => j.id === id)) S.calJobs.delete(id);
+  const t = today();
+  const pick = (e) => !S.calJobs.size || S.calJobs.has(e.job_id);
+  const byDay = new Map();
+  for (const e of S.entries) if (e.day && pick(e)) { if (!byDay.has(e.day)) byDay.set(e.day, []); byDay.get(e.day).push(e); }
+  const [y, m] = S.calMonth.split('-').map(Number);
+  const first = `${S.calMonth}-01`;
+  let d = addDays(first, -((parseDay(first).getDay() + 6) % 7));   // back to Monday
+  let h = `<div class="chips"><button class="chip${!S.calJobs.size ? ' on' : ''}" data-cj="alle">Alle</button>
+    ${sortedJobs().map((j) => `<button class="chip${S.calJobs.has(j.id) ? ' on' : ''}" data-cj="${j.id}" style="--c:${j.color}"><i></i>${esc(j.name)}</button>`).join('')}</div>
+    <div class="cal-head"><button class="cal-nav" data-cmove="-1" aria-label="Forrige måned">‹</button>
+      <h2>${MONTHS[m - 1][0].toUpperCase() + MONTHS[m - 1].slice(1)} ${y}</h2>
+      <button class="cal-nav" data-cmove="1" aria-label="Næste måned">›</button>
+      ${S.calMonth !== t.slice(0, 7) || S.calDay !== t ? '<button class="cal-nav txt" data-ctoday>I dag</button>' : ''}</div>
+    <div class="cal"><span></span>${['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'].map((n) => `<span class="dn">${n}</span>`).join('')}`;
+  do {
+    h += `<span class="wk">${isoWeek(d)}</span>`;
+    for (let i = 0; i < 7; i++, d = addDays(d, 1)) {
+      const items = byDay.get(d) || [];
+      const colors = [...new Set(items.map((e) => jobOf(e.job_id).color))];
+      const overdue = d < t && items.some((e) => e.kind === 'husk' && !e.done);
+      const cls = ['cday', d.slice(0, 7) !== S.calMonth && 'other', d === t && 'today', d === S.calDay && 'sel', overdue && 'overdue'].filter(Boolean).join(' ');
+      h += `<button class="${cls}" data-cday="${d}" aria-label="${esc(dateText(d))}${items.length ? `, ${items.length} punkter` : ''}">
+        <span class="n">${parseDay(d).getDate()}</span>${items.some((e) => e.starred) ? '<span class="st">★</span>' : ''}
+        <span class="dots">${colors.slice(0, 6).map((c) => `<i style="--c:${c}"></i>`).join('')}</span></button>`;
+    }
+  } while (d.slice(0, 7) === S.calMonth);
+  h += '</div>';
+  const items = (byDay.get(S.calDay) || []).sort(byKindThenTime);
+  const amt = sum(items.filter(isSpend));
+  h += `<h3 class="day${S.calDay === t ? ' today' : ''}" style="margin-top:20px"><span>${esc(dayLabel(S.calDay))} <small>${esc(dateText(S.calDay))}</small></span>${amt ? `<small>${esc(money(amt))}</small>` : ''}</h3>`;
+  h += items.length ? `<div class="list">${items.map((e) => entryRow(e)).join('')}</div>` : '<p class="empty-day">Intet denne dag. Tryk <b>+ Tilføj</b> for at planlægge noget.</p>';
+  return h;
+}
+
 function render() {
   const main = $('main');
-  main.innerHTML = S.tab === 'oversigt' ? renderOversigt() : S.tab === 'husk' ? renderHusk() : S.jobId ? renderJob() : renderJobs();
+  main.innerHTML = S.tab === 'oversigt' ? renderOversigt() : S.tab === 'kalender' ? renderKalender() : S.tab === 'husk' ? renderHusk() : S.jobId ? renderJob() : renderJobs();
   document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
   const t = today();
   const n = S.entries.filter((e) => e.kind === 'husk' && !e.done && e.day && e.day <= t).length;
@@ -666,6 +728,19 @@ $('main').addEventListener('click', async (ev) => {
     try { await B.saveEntry(e); } catch (err) { console.error(err); e.starred = !e.starred; render(); toast('Kunne ikke gemme. Prøv igen.', true); }
     return;
   }
+  const cday = ev.target.closest('[data-cday]');
+  if (cday) { S.calDay = cday.dataset.cday; S.calMonth = S.calDay.slice(0, 7); render(); return; }
+  const cmove = ev.target.closest('[data-cmove]');
+  if (cmove) {
+    const [y, m] = S.calMonth.split('-').map(Number);
+    const nd = new Date(y, m - 1 + Number(cmove.dataset.cmove), 1);
+    S.calMonth = `${nd.getFullYear()}-${pad(nd.getMonth() + 1)}`;
+    S.calDay = S.calMonth === today().slice(0, 7) ? today() : `${S.calMonth}-01`;
+    render(); return;
+  }
+  if (ev.target.closest('[data-ctoday]')) { S.calDay = today(); S.calMonth = S.calDay.slice(0, 7); render(); return; }
+  const cj = ev.target.closest('[data-cj]');
+  if (cj) { const k = cj.dataset.cj; if (k === 'alle') S.calJobs.clear(); else if (S.calJobs.has(k)) S.calJobs.delete(k); else S.calJobs.add(k); saveView(); render(); return; }
   const fold = ev.target.closest('[data-fold]');
   if (fold) { const d = fold.dataset.fold; if (S.folded.has(d)) S.folded.delete(d); else S.folded.add(d); saveView(); render(); return; }
   const row = ev.target.closest('[data-entry]');
@@ -724,14 +799,14 @@ async function showPhotoPreview() {
 }
 
 function openEntry(entry) {
-  const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJobs.size === 1) ? [...S.huskJobs][0] : null;
+  const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJobs.size === 1) ? [...S.huskJobs][0] : (S.tab === 'kalender' && S.calJobs.size === 1) ? [...S.calJobs][0] : null;
   Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false, starred: !!entry?.starred });
   paintStar();
   $('e-title').textContent = entry ? 'Ret' : 'Tilføj';
   $('e-text').value = entry?.title || '';
   $('e-amount').value = amountText(entry?.amount);
   $('e-note').value = entry?.note || '';
-  $('e-day').value = entry ? (entry.day || '') : today();
+  $('e-day').value = entry ? (entry.day || '') : (S.tab === 'kalender' ? S.calDay : today());
   $('e-photo-in').value = '';
   $('e-del').hidden = !entry;
   if (entry) armDelete($('e-del'), 'Slet', deleteCurrentEntry);
