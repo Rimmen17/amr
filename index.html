@@ -142,7 +142,7 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
   padding: 8px 12px; text-align: left; font-size: 16px; line-height: 1.15 }
 .jobpick button i { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--c) }
 .jobpick button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, #fff) }
-.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.kinds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px }
 .kinds button { min-height: 70px; border-radius: 14px; background: #fff; border: 3px solid var(--line); font-weight: 700; font-size: 16px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px }
 .kinds button svg { width: 26px; height: 26px }
@@ -200,7 +200,6 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
     <div class="jobpick" id="e-jobs"></div>
     <label class="f">Hvad vil du tilføje?</label>
     <div class="kinds" id="e-kinds">
-      <button type="button" data-kind="kvittering"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>Kvittering</button>
       <button type="button" data-kind="koeb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 7H6"/></svg>Køb</button>
       <button type="button" data-kind="husk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l2 2 4-4M8 16h8"/></svg>Husk</button>
     </div>
@@ -214,7 +213,7 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
       <label class="f" for="e-day">Dato</label>
       <input id="e-day" type="date">
       <div id="e-photo-w">
-        <label class="f">Billede af kvittering</label>
+        <label class="f">Billede af kvittering (valgfrit)</label>
         <div class="photo-box">
           <img id="e-photo-img" alt="Kvittering" hidden>
           <div style="display:flex;flex-direction:column;gap:8px;flex:1">
@@ -264,7 +263,8 @@ const CONFIG = {
 const DEMO = !CONFIG.supabaseUrl || new URLSearchParams(location.search).has('demo');
 const COLORS = ['#e5484d', '#f76b15', '#c98500', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#a0705a', '#5b6475', '#1d2b4f'];
 const DEFAULT_JOBS = [['Kaffebaren', '#e5484d'], ['Job 2', '#f76b15'], ['Job 3', '#30a46c'], ['Job 4', '#0090ff'], ['Job 5', '#8e4ec6'], ['Job 6', '#d6409f'], ['Job 7', '#a0705a']];
-const KIND = { kvittering: 'Kvittering', koeb: 'Køb', husk: 'Husk' };
+// 'kvittering' is an old kind (removed 2026-12-07): shown and edited as Køb
+const KIND = { kvittering: 'Køb', koeb: 'Køb', husk: 'Husk' };
 const DAYS_AHEAD = 14;
 
 // ---------- helpers ----------
@@ -476,7 +476,7 @@ function entryRow(e, { showJob = true, showDate = false } = {}) {
       <span class="pill">${KIND[e.kind]}</span>${e.photo ? '<span class="pill photo">Foto</span>' : ''}</span>
     ${right}</button>`;
 }
-const kindOrder = { husk: 0, koeb: 1, kvittering: 2 };
+const kindOrder = { husk: 0, koeb: 1, kvittering: 1 };
 const byKindThenTime = (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || (a.done - b.done) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
 
 function renderOversigt() {
@@ -555,7 +555,7 @@ function renderJob() {
   const j = S.jobs.find((x) => x.id === S.jobId);
   if (!j) { S.jobId = null; return renderJobs(); }
   const st = jobStats(j.id);
-  const filters = [['alle', 'Alt'], ['koeb', 'Køb og kvitteringer'], ['husk', 'Husk']];
+  const filters = [['alle', 'Alt'], ['koeb', 'Køb'], ['husk', 'Husk']];
   let list = S.entries.filter((e) => e.job_id === j.id);
   if (S.jobFilter === 'koeb') list = list.filter((e) => e.kind !== 'husk');
   if (S.jobFilter === 'husk') list = list.filter((e) => e.kind === 'husk');
@@ -652,8 +652,8 @@ function paintEntryForm() {
   $('e-save').style.opacity = ready ? 1 : 0.5;
   if (!ready) return;
   const husk = E.kind === 'husk';
-  $('e-text-l').textContent = husk ? 'Hvad skal du huske?' : E.kind === 'koeb' ? 'Hvad har du købt?' : 'Hvad er kvitteringen for? (valgfrit)';
-  $('e-text').placeholder = husk ? 'Fx køb skruer, ring til ejeren' : E.kind === 'koeb' ? 'Fx maling, 2 spande' : 'Fx Silvan';
+  $('e-text-l').textContent = husk ? 'Hvad skal du huske?' : 'Hvad har du købt?';
+  $('e-text').placeholder = husk ? 'Fx køb skruer, ring til ejeren' : 'Fx maling, 2 spande';
   $('e-amount-w').hidden = husk;
   $('e-photo-w').hidden = husk;
   $('e-photo-l').textContent = (E.newBlob || E.photo) ? 'Tag nyt billede' : 'Tag billede';
@@ -669,7 +669,7 @@ async function showPhotoPreview() {
 
 function openEntry(entry) {
   const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJob !== 'alle') ? S.huskJob : null;
-  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? entry.kind : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false });
+  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false });
   $('e-title').textContent = entry ? 'Ret' : 'Tilføj';
   $('e-text').value = entry?.title || '';
   $('e-amount').value = amountText(entry?.amount);
@@ -695,7 +695,7 @@ $('e-kinds').addEventListener('click', (ev) => {
   const first = !E.kind;
   E.kind = b.dataset.kind;
   paintEntryForm();
-  if (first && E.job && !E.entry) setTimeout(() => (E.kind === 'kvittering' ? $('e-amount') : $('e-text')).focus(), 50);
+  if (first && E.job && !E.entry) setTimeout(() => $('e-text').focus(), 50);
 });
 $('e-photo-in').addEventListener('change', async () => {
   const f = $('e-photo-in').files[0];
@@ -723,8 +723,7 @@ $('e-form').addEventListener('submit', async (ev) => {
   if (Number.isNaN(amount)) { toast('Beløbet kan ikke læses. Skriv fx 249,95', true); $('e-amount').focus(); return; }
   if (!husk && !day) { toast('Vælg en dato', true); return; }
   if (husk && !title) { toast('Skriv hvad du skal huske', true); $('e-text').focus(); return; }
-  if (E.kind === 'koeb' && !title && amount == null) { toast('Skriv hvad du har købt', true); $('e-text').focus(); return; }
-  if (E.kind === 'kvittering' && !title && amount == null && !E.newBlob && !E.photo) { toast('Tag et billede eller skriv beløbet', true); return; }
+  if (!husk && !title && amount == null && !E.newBlob && !E.photo) { toast('Skriv hvad du har købt, et beløb eller tag et billede', true); $('e-text').focus(); return; }
   E.busy = true;
   $('e-save').textContent = 'Gemmer...';
   const oldPhoto = E.entry?.photo || null;
