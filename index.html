@@ -60,6 +60,7 @@ h2 { font-size: 22px; margin: 6px 2px 12px }
 h3.day { font-size: 17px; margin: 22px 2px 8px; color: var(--navy); display: flex; justify-content: space-between; align-items: baseline }
 h3.day small { color: var(--muted); font-weight: 500; font-size: 15px }
 h3.day.today { color: var(--red) }
+h2.part { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 2px 0 }
 .empty-day { color: var(--muted); font-size: 15px; margin: 2px 4px 0 }
 .empty-run { color: var(--muted); font-size: 15px; margin: 18px 4px 0; padding: 10px 12px; border: 2px dashed var(--line); border-radius: 12px }
 .empty-run::first-letter { text-transform: uppercase }
@@ -298,6 +299,10 @@ const parseAmount = (s) => {
 const amountText = (n) => (n == null ? '' : (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')));
 const nameToEmail = (n) => String(n).normalize('NFC').trim().toLowerCase().replaceAll('æ', 'ae').replaceAll('ø', 'oe').replaceAll('å', 'aa').replace(/\s+/g, '.') + '@' + CONFIG.loginDomain;
 const isSpend = (e) => e.kind !== 'husk' && e.amount != null;
+// spent = dated today or earlier; planned = dated after today (not counted as spent)
+const isSpent = (e) => isSpend(e) && e.day <= today();
+const isPlanned = (e) => isSpend(e) && e.day > today();
+const sum = (list) => list.reduce((s, e) => s + e.amount, 0);
 const monthKey = (s) => s.slice(0, 7);
 
 let toastTimer;
@@ -478,12 +483,14 @@ function renderOversigt() {
   const t = today();
   const end = addDays(t, DAYS_AHEAD - 1);
   const month = monthKey(t);
-  const spentMonth = S.entries.filter((e) => isSpend(e) && monthKey(e.day) === month).reduce((s, e) => s + e.amount, 0);
+  const spentMonth = sum(S.entries.filter((e) => isSpent(e) && monthKey(e.day) === month));
+  const planned = sum(S.entries.filter((e) => isPlanned(e) && e.day <= end));
   const openHusk = S.entries.filter((e) => e.kind === 'husk' && !e.done);
   const overdue = openHusk.filter((e) => e.day && e.day < t).sort((a, b) => a.day.localeCompare(b.day));
   const comingHusk = openHusk.filter((e) => e.day && e.day >= t && e.day <= end).length;
   let h = `<div class="summary"><div class="lbl">Brugt i ${esc(MO[new Date().getMonth()].replace('.', ''))} på alle jobs</div>
     <div class="big">${esc(money(spentMonth))}</div>
+    ${planned ? `<div class="lbl">Planlagt de næste ${DAYS_AHEAD} dage: ${esc(money(planned))}</div>` : ''}
     <div class="grid"><div><b>${comingHusk}</b>at huske de næste ${DAYS_AHEAD} dage</div><div><b>${overdue.length}</b>ikke nået endnu</div></div></div>`;
   if (overdue.length) h += `<div class="alert">Ikke nået (${overdue.length})</div><div class="list">${overdue.map((e) => entryRow(e, { showDate: true })).join('')}</div>`;
   let emptyRun = [];   // consecutive empty days are shown as one line
@@ -512,26 +519,28 @@ function renderOversigt() {
 function jobStats(id) {
   const m = monthKey(today());
   const es = S.entries.filter((e) => e.job_id === id);
-  const spend = es.filter(isSpend);
+  const spent = es.filter(isSpent);
   return {
-    total: spend.reduce((s, e) => s + e.amount, 0),
-    month: spend.filter((e) => monthKey(e.day) === m).reduce((s, e) => s + e.amount, 0),
-    count: spend.length,
+    total: sum(spent),
+    month: sum(spent.filter((e) => monthKey(e.day) === m)),
+    count: spent.length,
+    planned: sum(es.filter(isPlanned)),
     open: es.filter((e) => e.kind === 'husk' && !e.done).length,
   };
 }
 
 function renderJobs() {
-  const all = S.entries.filter(isSpend).reduce((s, e) => s + e.amount, 0);
+  const all = sum(S.entries.filter(isSpent));
+  const allPlanned = sum(S.entries.filter(isPlanned));
   let h = `<h2>Dine jobs</h2><div class="cards">`;
   for (const j of sortedJobs()) {
     const st = jobStats(j.id);
     h += `<button class="card" style="--c:${j.color}" data-job="${j.id}">
       <span><span class="nm">${esc(j.name)}</span>
-      <span class="nums" style="display:block">${st.count} køb${st.open ? ` · ${st.open} at huske` : ''}</span></span>
+      <span class="nums" style="display:block">${st.count} køb${st.open ? ` · ${st.open} at huske` : ''}</span>${st.planned ? `<span class="nums" style="display:block">Planlagt ${esc(money(st.planned))}</span>` : ''}</span>
       <span class="tot">${esc(money(st.total))}<small>Denne md. ${esc(money(st.month))}</small></span></button>`;
   }
-  h += `</div><p class="muted" style="margin:16px 4px">Alle jobs i alt: <b>${esc(money(all))}</b></p>
+  h += `</div><p class="muted" style="margin:16px 4px">Alle jobs i alt: <b>${esc(money(all))}</b>${allPlanned ? ` · planlagt ${esc(money(allPlanned))}` : ''}</p>
     <button class="btn block" id="new-job">+ Nyt job</button>`;
   return h;
 }
@@ -553,14 +562,20 @@ function renderJob() {
   let h = `<button class="back" id="back">‹ Alle jobs</button>
     <div class="jobhead" style="--c:${j.color}"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <span class="nm">${esc(j.name)}</span><button class="btn" id="edit-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Ret</button></div>
-      <div class="grid"><div><b>${esc(money(st.total))}</b>I alt</div><div><b>${esc(money(st.month))}</b>Denne måned</div><div><b>${st.count}</b>Køb</div></div></div>
+      <div class="grid"><div><b>${esc(money(st.total))}</b>I alt</div><div><b>${esc(money(st.month))}</b>Denne måned</div><div><b>${st.count}</b>Køb</div></div>${st.planned ? `<div style="margin-top:10px;font-size:15px">Planlagt: <b>${esc(money(st.planned))}</b></div>` : ''}</div>
     <div class="chips">${filters.map(([k, l]) => `<button class="chip${S.jobFilter === k ? ' on' : ''}" data-jf="${k}">${l}</button>`).join('')}</div>`;
   if (!list.length) return h + '<p class="muted" style="margin:20px 4px">Intet her endnu. Tryk på <b>+ Tilføj</b> nederst.</p>';
-  for (const [d, items] of groupByDay(list)) {
-    const spent = items.filter(isSpend).reduce((s, e) => s + e.amount, 0);
-    h += `<h3 class="day${d === today() ? ' today' : ''}"><span>${d ? `${esc(dayLabel(d))} <small>${esc(dateText(d))}</small>` : 'Uden dato'}</span>${spent ? `<small>${esc(money(spent))}</small>` : ''}</h3>
+  // Kommende: today and later, soonest first, undated last. Tidligere: before today, newest first.
+  const t = today();
+  const days = (part, desc) => groupByDay(part, desc).map(([d, items]) => {
+    const amt = sum(items.filter(isSpend));
+    return `<h3 class="day${d === t ? ' today' : ''}"><span>${d ? `${esc(dayLabel(d))} <small>${esc(dateText(d))}</small>` : 'Uden dato'}</span>${amt ? `<small>${esc(money(amt))}</small>` : ''}</h3>
       <div class="list">${items.sort(byKindThenTime).map((e) => entryRow(e, { showJob: false })).join('')}</div>`;
-  }
+  }).join('');
+  const coming = list.filter((e) => !e.day || e.day >= t);
+  const past = list.filter((e) => e.day && e.day < t);
+  if (coming.length) h += `<h2 class="part">Kommende</h2>${days(coming, false)}`;
+  if (past.length) h += `<h2 class="part">Tidligere</h2>${days(past, true)}`;
   return h;
 }
 
