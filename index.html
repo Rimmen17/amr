@@ -196,6 +196,12 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
 select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 18px }
 .checkline { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-weight: 600 }
 .checkline input { width: 26px; height: 26px; accent-color: var(--red) }
+.item-row { display: grid; grid-template-columns: 1fr 104px 44px; gap: 6px; margin-bottom: 6px }
+.item-row input { min-height: 46px !important; padding: 8px 10px !important; font-size: 16px !important }
+.item-row .it-amt { text-align: right }
+.it-rm { border-radius: 12px; background: #fdecec; color: var(--danger); font-size: 18px; font-weight: 700 }
+#print-area .items { margin: 3pt 0 0; padding: 0; list-style: none; color: #444; font-size: 9pt }
+#print-area .items li { display: flex; justify-content: space-between; gap: 10pt }
 
 /* print */
 #print-area { display: none }
@@ -262,20 +268,10 @@ select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid va
       <button type="button" data-kind="husk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l2 2 4-4M8 16h8"/></svg>Husk</button>
     </div>
     <div id="e-fields" hidden>
-      <label class="f" for="e-text" id="e-text-l">Tekst</label>
-      <input id="e-text" autocomplete="off" autocapitalize="sentences" maxlength="300">
-      <div id="e-amount-w">
-        <label class="f" for="e-amount">Beløb i kr.</label>
-        <input id="e-amount" inputmode="decimal" autocomplete="off" placeholder="0,00">
-      </div>
-      <label class="f" for="e-note">Note (valgfrit)</label>
-      <textarea id="e-note" maxlength="500" rows="3" autocapitalize="sentences" placeholder="Fx til hylden bag disken"></textarea>
-      <label class="f" for="e-day">Dato</label>
-      <input id="e-day" type="date">
       <div id="e-photo-w">
         <label class="f">Kvittering (valgfrit)</label>
         <label class="btn block scan" for="e-scan-in" id="e-scan-l">Smart scan</label>
-        <p class="hint">Smart scan gør billedet skarpt og udfylder selv beløb, dato og butik. Tjek felterne bagefter.</p>
+        <p class="hint">Smart scan gør billedet skarpt og udfylder selv butik, beløb, dato og varer. Tjek felterne bagefter.</p>
         <div class="photo-btns">
           <label class="btn" for="e-photo-cam" id="e-photo-l">Tag billede</label>
           <label class="btn" for="e-photo-lib">Vælg fra billeder</label>
@@ -288,11 +284,28 @@ select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid va
         <input id="e-photo-lib" type="file" accept="image/*" hidden>
         <input id="e-scan-in" type="file" accept="image/*" hidden>
       </div>
+      <label class="f" for="e-text" id="e-text-l">Tekst</label>
+      <input id="e-text" autocomplete="off" autocapitalize="sentences" maxlength="300">
+      <div id="e-amount-w">
+        <label class="f" for="e-amount">Beløb i kr.</label>
+        <input id="e-amount" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </div>
+      <div id="e-items-w">
+        <label class="f">Varer (valgfrit)</label>
+        <div id="e-items"></div>
+        <button type="button" class="btn block" id="e-item-add">+ Tilføj vare</button>
+        <p class="hint" id="e-items-sum"></p>
+      </div>
+      <label class="f" for="e-note">Note (valgfrit)</label>
+      <textarea id="e-note" maxlength="500" rows="3" autocapitalize="sentences" placeholder="Fx til hylden bag disken"></textarea>
+      <label class="f" for="e-day">Dato</label>
+      <input id="e-day" type="date">
     </div>
     <div class="acts">
       <button type="button" class="btn" id="e-cancel">Annuller</button>
       <button type="submit" class="btn primary" id="e-save">Gem</button>
     </div>
+    <button type="button" class="btn block" id="e-share" style="margin-top:12px" hidden>Del eller print som PDF</button>
     <button type="button" class="btn danger block" id="e-del" style="margin-top:12px" hidden>Slet</button>
   </form>
 </dialog>
@@ -318,15 +331,18 @@ select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid va
 
 <dialog id="d-print">
   <form class="sheet" id="pr-form" method="dialog">
-    <h2>Print køb: <span id="pr-job"></span></h2>
-    <label class="f" for="pr-period" style="margin-top:0">Periode</label>
-    <select id="pr-period"></select>
+    <h2 id="pr-title">Print køb</h2>
+    <div id="pr-period-w">
+      <label class="f" for="pr-period" style="margin-top:0">Periode</label>
+      <select id="pr-period"></select>
+    </div>
     <label class="checkline"><input type="checkbox" id="pr-photos" checked> Medtag kvitteringsbilleder</label>
     <p class="hint" id="pr-sum"></p>
-    <p class="hint">Kun køb til og med i dag. Du kan også gemme som PDF fra printmenuen.</p>
+    <p class="hint" id="pr-hint">Kun køb til og med i dag.</p>
+    <button type="button" class="btn primary block" id="pr-share" style="margin-top:16px">Del som PDF</button>
     <div class="acts">
-      <button type="button" class="btn" id="pr-cancel">Annuller</button>
-      <button type="submit" class="btn primary" id="pr-go">Print</button>
+      <button type="button" class="btn" id="pr-cancel">Luk</button>
+      <button type="submit" class="btn" id="pr-go">Print</button>
     </div>
   </form>
 </dialog>
@@ -412,33 +428,102 @@ function armDelete(btn, label, onConfirm) {
   btn.textContent = label;
 }
 
-// shrink a photo to at most `max` px, JPEG; scan = grey with stretched contrast, so a receipt looks scanned
-async function shrinkPhoto(file, max = 1600, scan = false) {
+// the bright paper in a photo: Otsu threshold, then the longest run of mostly-bright columns, then rows inside it.
+// null when the paper already fills the photo or nothing clear is found.
+function paperBox(im) {
+  const { width: w, height: h, data: p } = im;
+  const g = new Uint8Array(w * h), hist = new Float64Array(256);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) { const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 | 0; g[j] = v; hist[v]++; }
+  let all = 0;
+  for (let i = 0; i < 256; i++) all += i * hist[i];
+  let wB = 0, sB = 0, best = 0, t = 128;
+  for (let i = 0; i < 256; i++) {
+    wB += hist[i]; if (!wB) continue;
+    const wF = g.length - wB; if (!wF) break;
+    sB += i * hist[i];
+    const v = wB * wF * (sB / wB - (all - sB) / wF) ** 2;
+    if (v > best) { best = v; t = i; }
+  }
+  const smooth = (a) => { const k = Math.max(1, a.length / 100 | 0); return a.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - k); j <= Math.min(a.length - 1, i + k); j++) { s += a[j]; n++; } return s / n; }); };
+  const longest = (a) => { let bs = 0, bl = 0, s = -1; for (let i = 0; i <= a.length; i++) { const on = i < a.length && a[i] > 0.3; if (on && s < 0) s = i; if (!on && s >= 0) { if (i - s > bl) { bl = i - s; bs = s; } s = -1; } } return [bs, bl]; };
+  const cols = new Array(w).fill(0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (g[y * w + x] > t) cols[x]++;
+  const [x0, cw] = longest(smooth(cols.map((n) => n / h)));
+  if (!cw) return null;
+  const rows = new Array(h).fill(0);
+  for (let y = 0; y < h; y++) for (let x = x0; x < x0 + cw; x++) if (g[y * w + x] > t) rows[y]++;
+  const [y0, ch] = longest(smooth(rows.map((n) => n / cw)));
+  const area = (cw * ch) / (w * h);
+  if (!ch || area < 0.08 || area > 0.85) return null;
+  const mx = w * 0.015 | 0, my = h * 0.015 | 0;
+  const x = Math.max(0, x0 - mx), y = Math.max(0, y0 - my);
+  return { x, y, w: Math.min(w, x0 + cw + mx) - x, h: Math.min(h, y0 + ch + my) - y };
+}
+
+// shrink a photo to at most `max` px, JPEG. scan 'plain': cropped to the paper, grey, contrast stretched over the whole
+// receipt. scan 'flat': the same, but the lighting is flattened first; that rescues a receipt half in a hand's shadow
+// but adds noise on grainy photos, so Smart scan only falls back to it when the plain pass does not add up.
+async function shrinkPhoto(file, max = 1600, scan = null) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
     const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas');
+    let c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * scale);
     c.height = Math.round(img.naturalHeight * scale);
-    const ctx = c.getContext('2d');
+    let ctx = c.getContext('2d');
     ctx.drawImage(img, 0, 0, c.width, c.height);
     if (scan) {
-      const im = ctx.getImageData(0, 0, c.width, c.height);
+      // cut away the table or counter around the receipt: its texture otherwise reads as junk text
+      const box = paperBox(ctx.getImageData(0, 0, c.width, c.height));
+      if (box) {
+        const c2 = document.createElement('canvas');
+        c2.width = box.w; c2.height = box.h;
+        c2.getContext('2d').drawImage(c, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+        c = c2; ctx = c2.getContext('2d');
+      }
+      const W = c.width, H = c.height;
+      const im = ctx.getImageData(0, 0, W, H);
       const p = im.data;
+      const lum = (a, i) => (a[i] * 299 + a[i + 1] * 587 + a[i + 2] * 114) / 1000;
+      const val = new Float32Array(W * H);   // 0..1.5, paper near 1
+      if (scan === 'flat') {
+        // local paper brightness: brightest pixel per 40 px block (text cannot pull it down), scaled up smoothly
+        const BS = 40, gw = Math.ceil(W / BS), gh = Math.ceil(H / BS);
+        const sm = document.createElement('canvas');
+        sm.width = gw; sm.height = gh;
+        const smx = sm.getContext('2d');
+        const grid = smx.createImageData(gw, gh);
+        for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++) {
+          let mx = 0;
+          for (let y = by * BS; y < Math.min(H, by * BS + BS); y += 2) for (let x = bx * BS; x < Math.min(W, bx * BS + BS); x += 2) mx = Math.max(mx, lum(p, (y * W + x) * 4));
+          const k = (by * gw + bx) * 4;
+          grid.data[k] = grid.data[k + 1] = grid.data[k + 2] = mx; grid.data[k + 3] = 255;
+        }
+        smx.putImageData(grid, 0, 0);
+        const bgc = document.createElement('canvas');
+        bgc.width = W; bgc.height = H;
+        const bgx = bgc.getContext('2d');
+        bgx.imageSmoothingEnabled = true; bgx.imageSmoothingQuality = 'high';
+        bgx.drawImage(sm, 0, 0, W, H);
+        const bg = bgx.getImageData(0, 0, W, H).data;
+        for (let i = 0, j = 0; i < p.length; i += 4, j++) val[j] = Math.min(1.5, lum(p, i) / Math.max(8, lum(bg, i)));
+      } else {
+        for (let i = 0, j = 0; i < p.length; i += 4, j++) val[j] = lum(p, i) / 255;
+      }
       const hist = new Uint32Array(256);
-      for (let i = 0; i < p.length; i += 4) { const g = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 | 0; p[i] = g; hist[g]++; }
-      const n = p.length / 4;
+      for (let j = 0; j < val.length; j++) hist[Math.min(255, val[j] * 170 | 0)]++;
       let lo = 0, hi = 255, acc = 0;
-      for (; lo < 255 && (acc += hist[lo]) < n * 0.02; lo++);
+      for (; lo < 255 && (acc += hist[lo]) < val.length * 0.02; lo++);
       acc = 0;
-      for (; hi > 0 && (acc += hist[hi]) < n * 0.25; hi--);   // paper is most of the photo: push it to white
-      const span = Math.max(1, hi - lo);
-      for (let i = 0; i < p.length; i += 4) {
-        const v = Math.max(0, Math.min(255, (p[i] - lo) * 255 / span));
-        p[i] = p[i + 1] = p[i + 2] = Math.pow(v / 255, 1.25) * 255;
+      const top = scan === 'flat' ? 0.4 : 0.25;   // paper is most of the crop: push it to white
+      for (; hi > 0 && (acc += hist[hi]) < val.length * top; hi--);
+      const vlo = lo / 170, span = Math.max(0.05, hi / 170 - vlo);
+      for (let i = 0, j = 0; i < p.length; i += 4, j++) {
+        const v = Math.max(0, Math.min(1, (val[j] - vlo) / span));
+        p[i] = p[i + 1] = p[i + 2] = Math.pow(v, 1.25) * 255;
       }
       ctx.putImageData(im, 0, 0);
     }
@@ -447,29 +532,37 @@ async function shrinkPhoto(file, max = 1600, scan = false) {
 }
 
 // ---------- smart scan: read the receipt on the phone (Tesseract, Danish) ----------
-let tessP = null, tessWorker = null, tessProgress = null;
-const loadTesseract = () => tessP ??= new Promise((res, rej) => {
+const scripts = {};
+const loadScript = (src) => scripts[src] ??= new Promise((res, rej) => {
   const s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  s.onload = () => res(window.Tesseract);
-  s.onerror = () => { tessP = null; s.remove(); rej(new Error('tesseract')); };
+  s.src = src;
+  s.onload = res;
+  s.onerror = () => { delete scripts[src]; s.remove(); rej(new Error('script ' + src)); };
   document.head.append(s);
 });
+let tessWorker = null, tessProgress = null;
 async function ocr(blob, progress) {
-  const T = await loadTesseract();
+  await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
   tessProgress = progress;
-  tessWorker ??= await T.createWorker('dan', 1, { logger: (m) => { if (m.status === 'recognizing text' && tessProgress) tessProgress(Math.round(m.progress * 100)); } });
+  if (!tessWorker) {
+    const w = await window.Tesseract.createWorker('dan', 1, { logger: (m) => { if (m.status === 'recognizing text' && tessProgress) tessProgress(Math.round(m.progress * 100)); } });
+    // receipts: read as one block so each line keeps its price (modes 3 and 4 dropped the price column in tests)
+    await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+    tessWorker = w;
+  }
   const { data } = await tessWorker.recognize(blob);
   return data.text || '';
 }
 // pull total, date and shop name out of the receipt text
 function readReceipt(text) {
+  // Danish OCR often reads a zero as Ø or O inside numbers (2026-12-Ø7, 1øL, 5øø ml): put the zeros back
+  for (let i = 0; i < 3; i++) text = text.replace(/(?<=\d[.,\-/]?)[ØøOo]|[ØøOo](?=[.,\-/]?\d)/g, '0');
   const DATE = /\b(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4}|\d{2})\b|\b(20\d{2})-(\d{2})-(\d{2})\b/g;
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
   const amountsIn = (l) => [...l.replace(DATE, ' ').replace(/\b\d{1,2}[:.]\d{2}[:.]\d{2}\b/g, ' ')
     .matchAll(/(\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?!\d)/g)]
     .map((m) => Number(m[1].replace(/[. ]/g, '') + '.' + m[2])).filter((n) => n > 0 && n < 1000000);
-  const KEYS = [/at\s*betale/i, /i\s*alt/i, /total/i, /\bsum\b/i, /betalt/i, /dankort|visa|mastercard|mobilepay|\bkort\b/i];
+  const KEYS = [/at\s*betale/i, /\balt\b/i, /total/i, /\bsum\b/i, /betalt/i, /dankort|visa|mastercard|mobilepay|\bkort\b/i];
   let amount = null;
   for (const k of KEYS) {
     const found = [];
@@ -480,7 +573,69 @@ function readReceipt(text) {
     });
     if (found.length) { amount = Math.max(...found); break; }
   }
-  if (amount == null) { const all = lines.filter((l) => !/moms/i.test(l)).flatMap(amountsIn); if (all.length) amount = Math.max(...all); }
+  // item lines, above the first total line. Two layouts seen on real receipts:
+  //   "Maling hvid 10L      449,95"                (name and price on one line)
+  //   "460433 HUNSTIK. MED JORD" + "2 * 22.90   45.80"  (name, then quantity line; the * is often read as % or +)
+  // Lines are split on wide gaps, which also drops the noise the background adds left and right.
+  const SKIP = /total|\balt\b|at\s*betale|moms|dankort|visa|mastercard|mobilepay|\bkort|byttepenge|tilbage|retur|kontant|betalt|rabat|afrund|bonus|saldo|point|\bsum\b/i;
+  let end = lines.findIndex((l) => KEYS.slice(0, 3).some((k) => k.test(l)) && !/moms/i.test(l));
+  if (end < 0) end = lines.length;
+  const PRICE = /^(\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?(\d{2})\s*(?:kr\.?|dkk|[a-z])?$/i;
+  const QTY = /^\W*(\d{1,3})(?:\s*[^\p{L}\p{N}\s.,]{1,2}\s*|\s+)(\d{1,4})\s?[,.]\s?(\d{2})$/u;   // the * reads as %, +, ' or nothing
+  const num = (m) => Number(m[1].replace(/[. ]/g, '') + '.' + m[2]);
+  const letterCount = (s) => (s.match(/\p{L}/gu) || []).length;
+  const cleanName = (s) => s.replace(/^\W*\d{3,}\s+/, '').replace(/[^\p{L}\p{N} %&'.,/()+\-]/gu, '').replace(/\s+/g, ' ').replace(/^[\s.,\-]+|[\s.,\-]+$/g, '').slice(0, 120);
+  const tidy = (s) => { const L = s.match(/\p{L}/gu) || []; return L.length && L.filter((ch) => ch !== ch.toLowerCase()).length / L.length > 0.75 ? s[0] + s.slice(1).toLowerCase() : s; };   // HUNSTIK. MED JORD -> Hunstik. med jord
+  const nameOf = (segs) => tidy(cleanName(segs.reduce((a, b) => (letterCount(b) > letterCount(a) ? b : a), '')));
+  const items = [];
+  let pending = '';
+  for (const l of lines.slice(0, end)) {
+    if (SKIP.test(l)) { pending = ''; continue; }
+    const segs = l.replace(DATE, ' ').split(/\s{3,}/).map((s) => s.trim()).filter(Boolean);
+    // a price only one space after the name: split it off too
+    const tail = segs.length && segs[segs.length - 1].match(/^(.*\p{L}.*?)\s+((?:\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?\d{2}\s*(?:kr\.?|dkk|[a-z])?)$/iu);
+    if (tail) segs.splice(segs.length - 1, 1, tail[1], tail[2]);
+    const q = segs.map((s) => s.match(QTY)).find(Boolean);
+    const priceAt = segs.map((s, i) => (PRICE.test(s) && !QTY.test(s) ? i : -1)).filter((i) => i >= 0);
+    if (q && pending) {
+      // quantity line: qty x unit and the line total should agree. When OCR misread one of them, keep both and let
+      // the receipt total decide below; meanwhile prefer the line total unless it looks malformed (like 04,90).
+      const calc = Math.round(Number(q[1]) * Number(q[2] + '.' + q[3]) * 100) / 100;
+      const totSeg = priceAt.length ? segs[priceAt[priceAt.length - 1]] : null;
+      const tot = totSeg ? num(totSeg.match(PRICE)) : null;
+      if (tot == null || Math.abs(tot - calc) < 0.005) items.push({ name: pending, amount: tot ?? calc });
+      else if (/^0\d/.test(totSeg)) items.push({ name: pending, amount: calc, alt: tot });
+      else items.push({ name: pending, amount: tot, alt: calc });
+      pending = '';
+      continue;
+    }
+    const last = priceAt[priceAt.length - 1];
+    if (last != null && last > 0) {
+      const name = nameOf(segs.slice(0, last).filter((s) => !PRICE.test(s)));
+      if (letterCount(name) >= 2) { items.push({ name, amount: num(segs[last].match(PRICE)) }); pending = ''; continue; }
+    }
+    if (segs.length === 1 && last === 0) continue;
+    const name = nameOf(segs);
+    if (letterCount(name) >= 3) pending = pending && letterCount(name) < 4 ? `${pending} ${name}` : name;
+    else if (pending && /^\p{L}{1,3}$/u.test(name)) pending += ' ' + name;   // wrapped last word, like "W"
+  }
+  // items with two readings: pick the combination that adds up to the receipt total (fewest swaps first)
+  const cents = (n) => Math.round(n * 100);
+  const doubt = items.filter((it) => it.alt != null);
+  if (amount != null && doubt.length && doubt.length <= 10 && cents(items.reduce((s, it) => s + it.amount, 0)) !== cents(amount)) {
+    const base = items.reduce((s, it) => s + cents(it.amount), 0);
+    let bestMask = -1, bestSwaps = 99;
+    for (let mask = 1; mask < 1 << doubt.length; mask++) {
+      let s = base, swaps = 0;
+      doubt.forEach((it, i) => { if (mask & (1 << i)) { s += cents(it.alt) - cents(it.amount); swaps++; } });
+      if (s === cents(amount) && swaps < bestSwaps) { bestMask = mask; bestSwaps = swaps; }
+    }
+    if (bestMask > 0) doubt.forEach((it, i) => { if (bestMask & (1 << i)) it.amount = it.alt; });
+  }
+  items.forEach((it) => { delete it.alt; });
+  if (amount == null && items.length) amount = Math.round(items.reduce((s, it) => s + it.amount, 0) * 100) / 100;
+  // last resort: largest comma amount (a time like 14.32 must never become the amount)
+  if (amount == null) { const all = lines.filter((l) => !/moms/i.test(l) && /\d,\s?\d{2}/.test(l)).flatMap((l) => amountsIn(l.replace(/\b\d{1,2}[.:]\d{2}\b(?!,)/g, ' '))); if (all.length) amount = Math.max(...all); }
   let day = null;
   const t = today(), oldest = addDays(t, -730);
   for (const m of text.matchAll(DATE)) {
@@ -490,17 +645,22 @@ function readReceipt(text) {
     const ok = mo >= 1 && mo <= 12 && d >= 1 && ymd(new Date(y, mo - 1, d)) === s;
     if (ok && s <= t && s >= oldest) { day = s; break; }
   }
+  // shop: the first clean, wordy piece near the top (background noise gives short junk pieces, skip those)
   let shop = null;
-  for (const l of lines.slice(0, 6)) {
-    const c = l.replace(/[^\p{L}\p{N} &'.\-]/gu, '').replace(/\s+/g, ' ').trim();
-    const letters = (c.match(/\p{L}/gu) || []).length;
-    const solid = c.replace(/\s/g, '').length;
-    if (letters >= 3 && letters / solid >= 0.5 && c.length <= 40 && !amountsIn(l).length && !/kvittering|bon\b|faktura|velkommen|moms|cvr/i.test(c)) {
-      shop = c === c.toUpperCase() ? c[0] + c.slice(1).toLowerCase() : c;
-      break;
+  for (const l of lines.slice(0, 15)) {
+    if (amountsIn(l).length) break;
+    for (const seg of l.split(/\s{3,}/)) {
+      const c = seg.replace(/[^\p{L}\p{N} &'./\-]/gu, '').replace(/\s+/g, ' ').trim();
+      const letters = letterCount(c);
+      if (letters >= 4 && /\p{L}{3,}/u.test(c) && letters / c.replace(/\s/g, '').length >= 0.5 && c.length <= 40
+        && !/kvittering|bon\b|faktura|velkommen|moms|cvr|tlf|kundeservice|man-fre/i.test(c)) {
+        shop = tidy(c);
+        break;
+      }
     }
+    if (shop) break;
   }
-  return { amount, day, shop };
+  return { amount, day, shop, items };
 }
 const blobToDataURL = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
 
@@ -564,7 +724,7 @@ const liveBackend = {
   async all() {
     const [j, e] = await Promise.all([
       sb.from('amr_jobs').select('id,name,color,sort').order('sort'),
-      sb.from('amr_entries').select('id,job_id,kind,day,title,amount,done,photo,starred,note,created_at'),
+      sb.from('amr_entries').select('id,job_id,kind,day,title,amount,done,photo,starred,note,items,created_at'),
     ]);
     if (j.error) throw j.error;
     if (e.error) throw e.error;
@@ -577,7 +737,7 @@ const liveBackend = {
     if (photos.length) await sb.storage.from(CONFIG.bucket).remove(photos);
   },
   async saveEntry(e) {
-    const { error } = await sb.from('amr_entries').upsert({ id: e.id, job_id: e.job_id, kind: e.kind, day: e.day, title: e.title, amount: e.amount, done: e.done, photo: e.photo, starred: !!e.starred, note: e.note || null });
+    const { error } = await sb.from('amr_entries').upsert({ id: e.id, job_id: e.job_id, kind: e.kind, day: e.day, title: e.title, amount: e.amount, done: e.done, photo: e.photo, starred: !!e.starred, note: e.note || null, items: e.items?.length ? e.items : null });
     if (error) throw error;
   },
   async deleteEntry(e) {
@@ -642,7 +802,7 @@ function entryRow(e, { showJob = true, showDate = false } = {}) {
   return `<button class="row${e.kind === 'husk' && e.done ? ' done' : ''}${e.starred ? ' starred' : ''}" data-entry="${e.id}">
     <span class="bar" style="background:${j.color}"></span>
     <span class="main">${sub ? `<span class="job">${sub}</span><br>` : ''}<span class="ttl">${esc(title)}</span>
-      <span class="pill">${KIND[e.kind]}</span>${e.photo ? '<span class="pill photo">Foto</span>' : ''}${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}</span>
+      <span class="pill">${KIND[e.kind]}</span>${e.photo ? '<span class="pill photo">Foto</span>' : ''}${e.items?.length ? `<span class="pill">${e.items.length} varer</span>` : ''}${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}</span>
     <span class="star${e.starred ? ' on' : ''}" data-star="${e.id}" role="button" aria-pressed="${!!e.starred}" aria-label="Stjerne">${e.starred ? '★' : '☆'}</span>
     ${right}</button>`;
 }
@@ -739,7 +899,7 @@ function renderJob() {
   if (S.jobFilter === 'husk') list = list.filter((e) => e.kind === 'husk');
   let h = `<button class="back" id="back">‹ Alle jobs</button>
     <div class="jobhead" style="--c:${j.color}"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <span class="nm">${esc(j.name)}</span><span style="display:flex;gap:8px;flex:none"><button class="btn" id="print-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Print</button><button class="btn" id="edit-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Ret</button></span></div>
+      <span class="nm">${esc(j.name)}</span><span style="display:flex;gap:8px;flex:none"><button class="btn" id="print-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Del / print</button><button class="btn" id="edit-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Ret</button></span></div>
       <div class="grid"><div><b>${esc(money(st.total))}</b>I alt</div><div><b>${esc(money(st.month))}</b>Denne måned</div><div><b>${st.count}</b>Køb</div></div>${st.planned ? `<div style="margin-top:10px;font-size:15px">Planlagt: <b>${esc(money(st.planned))}</b></div>` : ''}</div>
     <div class="chips">${filters.map(([k, l]) => `<button class="chip${S.jobFilter === k ? ' on' : ''}" data-jf="${k}">${l}</button>`).join('')}</div>`;
   if (!list.length) return h + '<p class="muted" style="margin:20px 4px">Intet her endnu. Tryk på <b>+ Tilføj</b> nederst.</p>';
@@ -898,7 +1058,36 @@ document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('
 }));
 
 // ---------- add / edit an entry ----------
-const E = { entry: null, job: null, kind: null, photo: null, newBlob: null, removeOld: false, busy: false, starred: false, scanning: false };
+const E = { entry: null, job: null, kind: null, photo: null, newBlob: null, removeOld: false, busy: false, starred: false, scanning: false, items: [] };
+// item lines in the form: amounts kept as typed text until Gem
+function paintItems() {
+  $('e-items').innerHTML = E.items.map((it, i) => `<div class="item-row" data-i="${i}">
+    <input class="it-name" value="${esc(it.name)}" placeholder="Vare" maxlength="120" autocomplete="off" aria-label="Vare">
+    <input class="it-amt" value="${esc(it.amt)}" placeholder="0,00" inputmode="decimal" autocomplete="off" aria-label="Pris">
+    <button type="button" class="it-rm" aria-label="Fjern vare">✕</button></div>`).join('');
+  paintItemsSum();
+}
+function paintItemsSum() {
+  const nums = E.items.map((it) => parseAmount(it.amt)).filter((n) => n != null && !Number.isNaN(n));
+  $('e-items-sum').textContent = nums.length ? `Varer i alt: ${money(nums.reduce((s, n) => s + n, 0))}` : '';
+}
+$('e-items').addEventListener('input', (ev) => {
+  const row = ev.target.closest('[data-i]');
+  if (!row) return;
+  const it = E.items[Number(row.dataset.i)];
+  if (ev.target.classList.contains('it-name')) it.name = ev.target.value; else { it.amt = ev.target.value; paintItemsSum(); }
+});
+$('e-items').addEventListener('click', (ev) => {
+  const rm = ev.target.closest('.it-rm');
+  if (!rm) return;
+  E.items.splice(Number(rm.closest('[data-i]').dataset.i), 1);
+  paintItems();
+});
+$('e-item-add').addEventListener('click', () => {
+  E.items.push({ name: '', amt: '' });
+  paintItems();
+  $('e-items').lastElementChild?.querySelector('.it-name').focus();
+});
 let scanSeq = 0;   // bumped when the form opens, so a slow scan never fills a different entry
 const clearPhotoInputs = () => ['e-photo-cam', 'e-photo-lib', 'e-scan-in'].forEach((id) => { $(id).value = ''; });
 const paintStar = () => { $('e-star').classList.toggle('on', E.starred); $('e-star').textContent = E.starred ? '★ Stjerne' : '☆ Stjerne'; };
@@ -916,7 +1105,9 @@ function paintEntryForm() {
   $('e-text-l').textContent = husk ? 'Hvad skal du huske?' : 'Hvad har du købt?';
   $('e-text').placeholder = husk ? 'Fx køb skruer, ring til ejeren' : 'Fx maling, 2 spande';
   $('e-amount-w').hidden = husk;
+  $('e-items-w').hidden = husk;
   $('e-photo-w').hidden = husk;
+  $('e-share').hidden = !(E.entry && !husk && E.entry.kind !== 'husk');
   $('e-photo-l').textContent = (E.newBlob || E.photo) ? 'Tag nyt billede' : 'Tag billede';
   $('e-photo-rm').hidden = !(E.newBlob || E.photo);
   if (!E.scanning) { $('e-scan-l').textContent = 'Smart scan'; $('e-scan-l').classList.remove('busy'); }
@@ -932,7 +1123,9 @@ async function showPhotoPreview() {
 function openEntry(entry) {
   const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJobs.size === 1) ? [...S.huskJobs][0] : (S.tab === 'kalender' && S.calJobs.size === 1) ? [...S.calJobs][0] : null;
   scanSeq++;
-  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false, starred: !!entry?.starred, scanning: false });
+  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false, starred: !!entry?.starred, scanning: false,
+    items: (entry?.items || []).map((it) => ({ name: it.name || '', amt: amountText(it.amount) })) });
+  paintItems();
   paintStar();
   $('e-title').textContent = entry ? 'Ret' : 'Tilføj';
   $('e-text').value = entry?.title || '';
@@ -941,6 +1134,7 @@ function openEntry(entry) {
   $('e-day').value = entry ? (entry.day || '') : (S.tab === 'kalender' ? S.calDay : today());
   clearPhotoInputs();
   $('e-del').hidden = !entry;
+  $('e-share').hidden = true;
   if (entry) armDelete($('e-del'), 'Slet', deleteCurrentEntry);
   paintEntryForm();
   showPhotoPreview();
@@ -979,20 +1173,36 @@ $('e-scan-in').addEventListener('change', async () => {
   lbl.classList.add('busy');
   lbl.textContent = 'Gør billedet klar...';
   try {
-    let blob;
-    try { blob = await shrinkPhoto(f, 2000, true); } catch { blob = await shrinkPhoto(f).catch(() => f); }
-    if (!live()) return;
-    E.newBlob = blob;
+    // pass 1: plain scan. If the items do not add up to the total, pass 2 with flattened lighting; keep the better one.
+    const pass = async (mode, label) => {
+      let blob;
+      try { blob = await shrinkPhoto(f, 2600, mode); } catch { blob = await shrinkPhoto(f).catch(() => f); }
+      if (!live()) return null;
+      lbl.textContent = label;
+      const text = await ocr(blob, (p) => { if (live()) lbl.textContent = `${label} ${p}%`; });
+      return { blob, r: readReceipt(text) };
+    };
+    const adds = (r) => r.amount != null && r.items.length > 0 && Math.abs(r.items.reduce((s, it) => s + it.amount, 0) - r.amount) < 0.01;
+    const score = (r) => (adds(r) ? 10 : 0) + (r.amount != null ? 3 : 0) + (r.day ? 1 : 0) + (r.shop ? 0.5 : 0) + Math.min(r.items.length, 20) * 0.2;
+    let best = await pass('plain', 'Læser kvittering...');
+    if (!best || !live()) return;
+    E.newBlob = best.blob;
     paintEntryForm();
     showPhotoPreview();
-    lbl.textContent = 'Læser kvittering...';
-    const text = await ocr(blob, (p) => { if (live()) lbl.textContent = `Læser kvittering... ${p}%`; });
-    if (!live()) return;
-    const r = readReceipt(text);
+    if (!adds(best.r)) {
+      const second = await pass('flat', 'Læser igen, skarpere...');
+      if (!second || !live()) return;
+      const [win, lose] = score(second.r) > score(best.r) ? [second, best] : [best, second];
+      win.r.day ||= lose.r.day;   // a date or shop only one pass could read is still worth keeping
+      win.r.shop ||= lose.r.shop;
+      if (win !== best) { best = win; E.newBlob = best.blob; showPhotoPreview(); }
+    }
+    const r = best.r;
     const got = [];
     if (r.amount != null) { $('e-amount').value = amountText(r.amount); got.push(money(r.amount)); }
     if (r.day) { $('e-day').value = r.day; got.push(dateText(r.day)); }
     if (r.shop && !$('e-text').value.trim()) { $('e-text').value = r.shop; got.push(r.shop); }
+    if (r.items.length) { E.items = r.items.map((it) => ({ name: it.name, amt: amountText(it.amount) })); paintItems(); got.push(`${r.items.length} varer`); }
     if (r.amount != null) toast(`Læst: ${got.join(', ')}. Tjek felterne.`);
     else toast('Kunne ikke læse beløbet. Billedet er med; skriv beløbet selv.', true);
   } catch (err) {
@@ -1024,6 +1234,8 @@ $('e-form').addEventListener('submit', async (ev) => {
   if (Number.isNaN(amount)) { toast('Beløbet kan ikke læses. Skriv fx 249,95', true); $('e-amount').focus(); return; }
   if (!husk && !day) { toast('Vælg en dato', true); return; }
   if (husk && !title) { toast('Skriv hvad du skal huske', true); $('e-text').focus(); return; }
+  const items = husk ? [] : E.items.filter((it) => it.name.trim() || String(it.amt).trim()).map((it) => ({ name: it.name.trim().slice(0, 120), amount: parseAmount(it.amt) }));
+  if (items.some((it) => Number.isNaN(it.amount))) { toast('En varepris kan ikke læses. Skriv fx 12,95', true); return; }
   if (!husk && !title && amount == null && !E.newBlob && !E.photo) { toast('Skriv hvad du har købt, et beløb eller tag et billede', true); $('e-text').focus(); return; }
   E.busy = true;
   $('e-save').textContent = 'Gemmer...';
@@ -1031,7 +1243,7 @@ $('e-form').addEventListener('submit', async (ev) => {
   try {
     let photo = husk ? null : E.photo;
     if (!husk && E.newBlob) photo = await B.upload(E.newBlob);
-    const e = { ...(E.entry || { id: uid(), done: false, created_at: new Date().toISOString() }), job_id: E.job, kind: E.kind, day, title, amount, photo, starred: E.starred, note };
+    const e = { ...(E.entry || { id: uid(), done: false, created_at: new Date().toISOString() }), job_id: E.job, kind: E.kind, day, title, amount, photo, starred: E.starred, note, items: items.length ? items : null };
     if (husk) e.amount = null; else e.done = false;
     await B.saveEntry(e);
     if (oldPhoto && oldPhoto !== photo) { try { await B.removePhoto(oldPhoto); } catch (err) { console.warn(err); } }
@@ -1116,64 +1328,167 @@ function purchasesFor(jobId, month) {
   return S.entries.filter((e) => e.job_id === jobId && e.kind !== 'husk' && e.day && e.day <= t && (!month || monthKey(e.day) === month))
     .sort((a, b) => a.day.localeCompare(b.day) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }
-let printSeq = 0, printReady = false;
-function openPrint() {
-  const j = S.jobs.find((x) => x.id === S.jobId);
+// one sheet for a job's purchases (P.entryId null) or a single purchase; the printout and the PDF
+// are built ahead, so the Print and Del taps call window.print() / navigator.share() straight away (Safari wants that)
+const P = { jobId: null, entryId: null, ready: false, pdf: null, pdfName: '' };
+let printSeq = 0;
+const setBtn = (id, text, on) => { $(id).textContent = text; $(id).disabled = !on; $(id).style.opacity = on ? 1 : 0.6; };
+function openPrint(entryId = null) {
+  const entry = entryId ? S.entries.find((x) => x.id === entryId) : null;
+  P.entryId = entry ? entry.id : null;
+  P.jobId = entry ? entry.job_id : S.jobId;
+  const j = S.jobs.find((x) => x.id === P.jobId);
   if (!j) return;
-  const months = [...new Set(purchasesFor(j.id).map((e) => monthKey(e.day)))].sort().reverse();
-  if (!months.length) { toast('Ingen køb at printe for dette job endnu'); return; }
-  $('pr-job').textContent = j.name;
-  $('pr-period').innerHTML = '<option value="">Alle køb</option>' + months.map((m) => `<option value="${m}">${esc(monthName(m))}</option>`).join('');
-  $('pr-period').value = '';
+  if (!entry) {
+    const months = [...new Set(purchasesFor(j.id).map((e) => monthKey(e.day)))].sort().reverse();
+    if (!months.length) { toast('Ingen køb at printe for dette job endnu'); return; }
+    $('pr-period').innerHTML = '<option value="">Alle køb</option>' + months.map((m) => `<option value="${m}">${esc(monthName(m))}</option>`).join('');
+    $('pr-period').value = '';
+  }
+  $('pr-title').textContent = entry ? `Del køb: ${entry.title || 'Køb'}` : `Print køb: ${j.name}`;
+  $('pr-period-w').hidden = !!entry;
+  $('pr-hint').hidden = !!entry;
   $('d-print').showModal();
   preparePrint();
 }
-// builds the printout ahead of time, so the Print tap calls window.print() straight away (Safari wants that)
+const printList = () => {
+  if (P.entryId) { const e = S.entries.find((x) => x.id === P.entryId); return e ? [e] : []; }
+  return purchasesFor(P.jobId, $('pr-period').value);
+};
+async function photoData(p) {
+  const u = await B.photoUrl(p);
+  const data = u.startsWith('data:') ? u : await blobToDataURL(await (await fetch(u)).blob());
+  const img = new Image();
+  img.src = data;
+  await img.decode();
+  return { data, w: img.naturalWidth, h: img.naturalHeight };
+}
 async function preparePrint() {
   const seq = ++printSeq;
-  printReady = false;
-  $('pr-go').textContent = 'Gør klar...';
-  $('pr-go').disabled = true;
-  const j = S.jobs.find((x) => x.id === S.jobId);
+  P.ready = false; P.pdf = null;
+  setBtn('pr-go', 'Gør klar...', false);
+  setBtn('pr-share', 'Laver PDF...', false);
+  const j = S.jobs.find((x) => x.id === P.jobId);
   const month = $('pr-period').value;
   const withPhotos = $('pr-photos').checked;
-  const list = purchasesFor(j.id, month);
-  const withAmount = list.filter((e) => e.amount != null);
-  const photos = list.filter((e) => e.photo);
-  $('pr-sum').textContent = `${list.length} køb, i alt ${money(sum(withAmount))}, ${photos.length} med kvittering.`;
+  const list = printList();
+  if (!j || !list.length) { $('d-print').close(); return; }
+  const total = sum(list.filter((e) => e.amount != null));
+  const photos = withPhotos ? list.filter((e) => e.photo) : [];
+  $('pr-sum').textContent = P.entryId ? `${j.name} · ${dateNum(list[0].day)}${list[0].amount != null ? ` · ${money(list[0].amount)}` : ''}${list[0].items?.length ? ` · ${list[0].items.length} varer` : ''}`
+    : `${list.length} køb, i alt ${money(total)}, ${list.filter((e) => e.photo).length} med kvittering.`;
   const no = new Map(photos.map((e, i) => [e.id, i + 1]));
-  const period = month ? monthName(month) : `${dateNum(list[0].day)} til ${dateNum(list[list.length - 1].day)}`;
-  const rows = list.map((e) => `<tr><td>${esc(dateNum(e.day))}</td><td>${esc(e.title || 'Køb')}${withPhotos && no.has(e.id) ? ` <span class="ref">(bilag ${no.get(e.id)})</span>` : ''}</td>
-    <td>${esc(e.note || '')}</td><td class="r">${e.amount != null ? esc(money(e.amount)) : ''}</td></tr>`).join('');
-  let h = `<h1>${esc(j.name)}: køb</h1><p class="meta">Periode: ${esc(period)} · ${list.length} køb · Udskrevet ${esc(dateNum(today()))} · AMR Jobs</p>
-    <table><thead><tr><th>Dato</th><th>Hvad</th><th>Note</th><th class="r">Beløb</th></tr></thead><tbody>${rows}</tbody>
-    <tfoot><tr><td colspan="3">I alt</td><td class="r">${esc(money(sum(withAmount)))}</td></tr></tfoot></table>`;
-  if (withPhotos && photos.length) {
-    const urls = await Promise.all(photos.map((e) => B.photoUrl(e.photo).catch(() => '')));
-    if (seq !== printSeq) return;
-    h += photos.map((e, i) => `<div class="rc"><h2>Bilag ${i + 1}: ${esc(dateNum(e.day))} · ${esc(e.title || 'Køb')}${e.amount != null ? ` · ${esc(money(e.amount))}` : ''}</h2>
-      ${urls[i] ? `<img src="${esc(urls[i])}" alt="Kvittering">` : '<p>Billedet kunne ikke hentes.</p>'}</div>`).join('');
-  }
-  const area = $('print-area');
-  area.innerHTML = h;
-  const imgs = [...area.querySelectorAll('img')];
-  await Promise.race([
-    Promise.all(imgs.map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })))),
-    new Promise((r) => setTimeout(r, 20000)),
-  ]);
+  const heading = P.entryId ? `${j.name}: ${list[0].title || 'Køb'}` : `${j.name}: køb`;
+  const period = P.entryId ? dateNum(list[0].day) : month ? monthName(month) : `${dateNum(list[0].day)} til ${dateNum(list[list.length - 1].day)}`;
+  const meta = `${P.entryId ? 'Dato' : 'Periode'}: ${period} · ${list.length} køb · Udskrevet ${dateNum(today())} · AMR Jobs`;
+  const pics = await Promise.all(photos.map((e) => photoData(e.photo).catch(() => null)));
   if (seq !== printSeq) return;
-  printReady = true;
-  $('pr-go').textContent = 'Print';
-  $('pr-go').disabled = false;
+  // printout
+  const itemsHtml = (e) => e.items?.length ? `<ul class="items">${e.items.map((it) => `<li><span>${esc(it.name)}</span><span>${it.amount != null ? esc(money(it.amount)) : ''}</span></li>`).join('')}</ul>` : '';
+  const rows = list.map((e) => `<tr><td>${esc(dateNum(e.day))}</td><td>${esc(e.title || 'Køb')}${no.has(e.id) ? ` <span class="ref">(bilag ${no.get(e.id)})</span>` : ''}${itemsHtml(e)}</td>
+    <td>${esc(e.note || '')}</td><td class="r">${e.amount != null ? esc(money(e.amount)) : ''}</td></tr>`).join('');
+  $('print-area').innerHTML = `<h1>${esc(heading)}</h1><p class="meta">${esc(meta)}</p>
+    <table><thead><tr><th>Dato</th><th>Hvad</th><th>Note</th><th class="r">Beløb</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="3">I alt</td><td class="r">${esc(money(total))}</td></tr></tfoot></table>`
+    + photos.map((e, i) => `<div class="rc"><h2>Bilag ${i + 1}: ${esc(dateNum(e.day))} · ${esc(e.title || 'Køb')}${e.amount != null ? ` · ${esc(money(e.amount))}` : ''}</h2>
+      ${pics[i] ? `<img src="${pics[i].data}" alt="Kvittering">` : '<p>Billedet kunne ikke hentes.</p>'}</div>`).join('');
+  P.ready = true;
+  setBtn('pr-go', 'Print', true);
+  // PDF
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+    if (seq !== printSeq) return;
+    P.pdf = buildPdf({ heading, meta, list, total, photos, pics, no });
+    P.pdfName = `AMR ${j.name} ${P.entryId ? (list[0].title || 'køb') + ' ' + list[0].day : month || 'alle køb'}`.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
+    setBtn('pr-share', 'Del som PDF', true);
+  } catch (err) {
+    console.error(err);
+    if (seq === printSeq) setBtn('pr-share', 'PDF kunne ikke laves', false);
+  }
+}
+function buildPdf({ heading, meta, list, total, photos, pics, no }) {
+  const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  const T = (s) => String(s ?? '').replace(/[  ]/g, ' ');
+  const L = 15, R = 195, BOTTOM = 282;
+  let y = 20;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(0);
+  const hl = doc.splitTextToSize(T(heading), R - L);
+  doc.text(hl, L, y); y += hl.length * 7;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90);
+  const ml = doc.splitTextToSize(T(meta), R - L);
+  doc.text(ml, L, y); y += ml.length * 4.5 + 5;
+  const head = () => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(0);
+    doc.text('DATO', L, y); doc.text('HVAD', 40, y); doc.text('NOTE', 120, y); doc.text('BELØB', R, y, { align: 'right' });
+    y += 2; doc.setDrawColor(0); doc.setLineWidth(0.5); doc.line(L, y, R, y); y += 5.5;
+  };
+  head();
+  for (const e of list) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+    const what = doc.splitTextToSize(T((e.title || 'Køb') + (no.has(e.id) ? ` (bilag ${no.get(e.id)})` : '')), 76);
+    const note = e.note ? doc.splitTextToSize(T(e.note), 50) : [];
+    const lines = Math.max(what.length, note.length, 1);
+    const items = e.items || [];
+    if (y + lines * 4.6 + items.length * 4.2 + 4 > BOTTOM) { doc.addPage(); y = 20; head(); doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); }
+    doc.setTextColor(0);
+    doc.text(T(dateNum(e.day)), L, y);
+    doc.text(what, 40, y);
+    if (note.length) doc.text(note, 120, y);
+    if (e.amount != null) doc.text(T(money(e.amount)), R, y, { align: 'right' });
+    y += lines * 4.6;
+    if (items.length) {
+      doc.setFontSize(9); doc.setTextColor(80);
+      for (const it of items) {
+        doc.text(doc.splitTextToSize(T('· ' + it.name), 72)[0], 42, y);
+        if (it.amount != null) doc.text(T(money(it.amount)), 165, y, { align: 'right' });
+        y += 4.2;
+      }
+    }
+    doc.setDrawColor(190); doc.setLineWidth(0.2); doc.line(L, y - 2, R, y - 2);
+    y += 4;
+  }
+  if (y + 10 > BOTTOM) { doc.addPage(); y = 20; }
+  doc.setDrawColor(0); doc.setLineWidth(0.5); doc.line(L, y - 2, R, y - 2);
+  y += 4;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(0);
+  doc.text('I alt', L, y); doc.text(T(money(total)), R, y, { align: 'right' });
+  photos.forEach((e, i) => {
+    doc.addPage();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(0);
+    doc.text(doc.splitTextToSize(T(`Bilag ${i + 1}: ${dateNum(e.day)} · ${e.title || 'Køb'}${e.amount != null ? ` · ${money(e.amount)}` : ''}`), R - L)[0], L, 20);
+    const p = pics[i];
+    if (!p) { doc.setFont('helvetica', 'normal'); doc.text('Billedet kunne ikke hentes.', L, 30); return; }
+    const W = R - L, H = BOTTOM - 28, s = Math.min(W / p.w, H / p.h);
+    doc.addImage(p.data, 'JPEG', L + (W - p.w * s) / 2, 27, p.w * s, p.h * s);
+  });
+  return doc.output('blob');
 }
 $('pr-period').addEventListener('change', preparePrint);
 $('pr-photos').addEventListener('change', preparePrint);
 $('pr-cancel').addEventListener('click', () => $('d-print').close());
 $('pr-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  if (!printReady) return;
+  if (!P.ready) return;
   $('d-print').close();
   window.print();
+});
+$('pr-share').addEventListener('click', async () => {
+  if (!P.pdf) return;
+  const file = new File([P.pdf], P.pdfName, { type: 'application/pdf' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: P.pdfName.replace(/\.pdf$/, '') }); return; }
+  } catch (err) { if (err.name === 'AbortError') return; console.warn(err); }
+  // no share sheet (computer): download the PDF instead
+  const url = URL.createObjectURL(P.pdf);
+  const a = document.createElement('a');
+  a.href = url; a.download = P.pdfName;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
+$('e-share').addEventListener('click', () => {
+  const id = E.entry?.id;
+  $('d-entry').close();
+  if (id) openPrint(id);
 });
 
 // ---------- photo viewer ----------
