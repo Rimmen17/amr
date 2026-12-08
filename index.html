@@ -188,6 +188,35 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
   background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-weight: 600; max-width: 90vw; box-shadow: 0 8px 22px rgba(0,0,0,.3) }
 .toast.err { background: var(--danger) }
 .loading { text-align: center; color: var(--muted); padding: 40px 0 }
+.photo-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px }
+.photo-btns label { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 16px; line-height: 1.15 }
+.btn.scan { background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px }
+.btn.scan.busy { opacity: .75; pointer-events: none }
+.hint { font-size: 14px; color: var(--muted); margin: 6px 2px 0 }
+select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 18px }
+.checkline { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-weight: 600 }
+.checkline input { width: 26px; height: 26px; accent-color: var(--red) }
+
+/* print */
+#print-area { display: none }
+#print-area h1 { font-size: 20pt; margin: 0 0 4pt }
+#print-area .meta { color: #444; margin: 0 0 12pt; font-size: 10pt }
+#print-area table { width: 100%; border-collapse: collapse; font-size: 10.5pt }
+#print-area th, #print-area td { text-align: left; border-bottom: 1px solid #bbb; padding: 5pt 6pt; vertical-align: top }
+#print-area th { border-bottom: 2px solid #000; font-size: 9pt; text-transform: uppercase; letter-spacing: .04em }
+#print-area .r { text-align: right; white-space: nowrap }
+#print-area .ref { color: #555; font-size: 9pt; white-space: nowrap }
+#print-area tfoot td { font-weight: 700; border-top: 2px solid #000; border-bottom: 0; font-size: 12pt }
+#print-area tr { break-inside: avoid }
+#print-area .rc { break-before: page; text-align: center }
+#print-area .rc h2 { font-size: 13pt; text-align: left; margin: 0 0 8pt }
+#print-area .rc img { max-width: 100%; max-height: 235mm; object-fit: contain }
+@media print {
+  @page { margin: 14mm }
+  body { background: #fff; color: #000; font-size: 11pt }
+  body > *:not(#print-area) { display: none !important }
+  #print-area { display: block !important }
+}
 </style>
 </head>
 <body>
@@ -244,15 +273,20 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
       <label class="f" for="e-day">Dato</label>
       <input id="e-day" type="date">
       <div id="e-photo-w">
-        <label class="f">Billede af kvittering (valgfrit)</label>
-        <div class="photo-box">
-          <img id="e-photo-img" alt="Kvittering" hidden>
-          <div style="display:flex;flex-direction:column;gap:8px;flex:1">
-            <label class="btn block" style="display:flex;align-items:center;justify-content:center" for="e-photo-in" id="e-photo-l">Tag billede</label>
-            <button type="button" class="btn danger block" id="e-photo-rm" hidden>Fjern billede</button>
-          </div>
+        <label class="f">Kvittering (valgfrit)</label>
+        <label class="btn block scan" for="e-scan-in" id="e-scan-l">Smart scan</label>
+        <p class="hint">Smart scan gør billedet skarpt og udfylder selv beløb, dato og butik. Tjek felterne bagefter.</p>
+        <div class="photo-btns">
+          <label class="btn" for="e-photo-cam" id="e-photo-l">Tag billede</label>
+          <label class="btn" for="e-photo-lib">Vælg fra billeder</label>
         </div>
-        <input id="e-photo-in" type="file" accept="image/*" capture="environment" hidden>
+        <div class="photo-box" style="margin-top:10px">
+          <img id="e-photo-img" alt="Kvittering" hidden>
+          <button type="button" class="btn danger" id="e-photo-rm" style="flex:1" hidden>Fjern billede</button>
+        </div>
+        <input id="e-photo-cam" type="file" accept="image/*" capture="environment" hidden>
+        <input id="e-photo-lib" type="file" accept="image/*" hidden>
+        <input id="e-scan-in" type="file" accept="image/*" hidden>
       </div>
     </div>
     <div class="acts">
@@ -282,6 +316,23 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
   <div class="wrap"><button type="button" id="p-close">Luk ✕</button><img id="p-img" alt="Kvittering"></div>
 </dialog>
 
+<dialog id="d-print">
+  <form class="sheet" id="pr-form" method="dialog">
+    <h2>Print køb: <span id="pr-job"></span></h2>
+    <label class="f" for="pr-period" style="margin-top:0">Periode</label>
+    <select id="pr-period"></select>
+    <label class="checkline"><input type="checkbox" id="pr-photos" checked> Medtag kvitteringsbilleder</label>
+    <p class="hint" id="pr-sum"></p>
+    <p class="hint">Kun køb til og med i dag. Du kan også gemme som PDF fra printmenuen.</p>
+    <div class="acts">
+      <button type="button" class="btn" id="pr-cancel">Annuller</button>
+      <button type="submit" class="btn primary" id="pr-go">Print</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="print-area"></div>
+
 <script type="module">
 // ---------- settings ----------
 // Empty supabaseUrl, or ?demo in the address, = demo mode: saved on this phone only (login Anders / demo123).
@@ -293,7 +344,8 @@ const CONFIG = {
 };
 const DEMO = !CONFIG.supabaseUrl || new URLSearchParams(location.search).has('demo');
 const COLORS = ['#e5484d', '#f76b15', '#c98500', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#a0705a', '#5b6475', '#1d2b4f'];
-const DEFAULT_JOBS = [['Kaffebaren', '#e5484d'], ['Job 2', '#f76b15'], ['Job 3', '#30a46c'], ['Job 4', '#0090ff'], ['Job 5', '#8e4ec6'], ['Job 6', '#d6409f'], ['Job 7', '#a0705a']];
+const DEFAULT_JOBS = [['Bredegade', '#e5484d'], ['Gravensgade 1', '#f76b15'], ['Gravensgade 7 vin og venner', '#30a46c'], ['Øgaden', '#0090ff'], ['Storcentret', '#8e4ec6'],
+  ['Teatercafén', '#d6409f'], ['Friis streetfood', '#a0705a'], ['Diverse', '#c98500'], ['Privat', '#12a594']];
 // 'kvittering' is an old kind (removed 2026-12-07): shown and edited as Køb
 const KIND = { kvittering: 'Køb', koeb: 'Køb', husk: 'Husk' };
 const DAYS_AHEAD = 14;
@@ -360,20 +412,95 @@ function armDelete(btn, label, onConfirm) {
   btn.textContent = label;
 }
 
-// shrink a camera photo to at most 1600 px, JPEG
-async function shrinkPhoto(file) {
+// shrink a photo to at most `max` px, JPEG; scan = grey with stretched contrast, so a receipt looks scanned
+async function shrinkPhoto(file, max = 1600, scan = false) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * scale);
     c.height = Math.round(img.naturalHeight * scale);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    if (scan) {
+      const im = ctx.getImageData(0, 0, c.width, c.height);
+      const p = im.data;
+      const hist = new Uint32Array(256);
+      for (let i = 0; i < p.length; i += 4) { const g = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 | 0; p[i] = g; hist[g]++; }
+      const n = p.length / 4;
+      let lo = 0, hi = 255, acc = 0;
+      for (; lo < 255 && (acc += hist[lo]) < n * 0.02; lo++);
+      acc = 0;
+      for (; hi > 0 && (acc += hist[hi]) < n * 0.25; hi--);   // paper is most of the photo: push it to white
+      const span = Math.max(1, hi - lo);
+      for (let i = 0; i < p.length; i += 4) {
+        const v = Math.max(0, Math.min(255, (p[i] - lo) * 255 / span));
+        p[i] = p[i + 1] = p[i + 2] = Math.pow(v / 255, 1.25) * 255;
+      }
+      ctx.putImageData(im, 0, 0);
+    }
+    return await new Promise((res) => c.toBlob(res, 'image/jpeg', scan ? 0.85 : 0.82));
   } finally { URL.revokeObjectURL(url); }
+}
+
+// ---------- smart scan: read the receipt on the phone (Tesseract, Danish) ----------
+let tessP = null, tessWorker = null, tessProgress = null;
+const loadTesseract = () => tessP ??= new Promise((res, rej) => {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  s.onload = () => res(window.Tesseract);
+  s.onerror = () => { tessP = null; s.remove(); rej(new Error('tesseract')); };
+  document.head.append(s);
+});
+async function ocr(blob, progress) {
+  const T = await loadTesseract();
+  tessProgress = progress;
+  tessWorker ??= await T.createWorker('dan', 1, { logger: (m) => { if (m.status === 'recognizing text' && tessProgress) tessProgress(Math.round(m.progress * 100)); } });
+  const { data } = await tessWorker.recognize(blob);
+  return data.text || '';
+}
+// pull total, date and shop name out of the receipt text
+function readReceipt(text) {
+  const DATE = /\b(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4}|\d{2})\b|\b(20\d{2})-(\d{2})-(\d{2})\b/g;
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const amountsIn = (l) => [...l.replace(DATE, ' ').replace(/\b\d{1,2}[:.]\d{2}[:.]\d{2}\b/g, ' ')
+    .matchAll(/(\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?!\d)/g)]
+    .map((m) => Number(m[1].replace(/[. ]/g, '') + '.' + m[2])).filter((n) => n > 0 && n < 1000000);
+  const KEYS = [/at\s*betale/i, /i\s*alt/i, /total/i, /\bsum\b/i, /betalt/i, /dankort|visa|mastercard|mobilepay|\bkort\b/i];
+  let amount = null;
+  for (const k of KEYS) {
+    const found = [];
+    lines.forEach((l, i) => {
+      if (!k.test(l) || /moms/i.test(l)) return;
+      const a = amountsIn(l);
+      found.push(...(a.length ? a : amountsIn(lines[i + 1] || '')));
+    });
+    if (found.length) { amount = Math.max(...found); break; }
+  }
+  if (amount == null) { const all = lines.filter((l) => !/moms/i.test(l)).flatMap(amountsIn); if (all.length) amount = Math.max(...all); }
+  let day = null;
+  const t = today(), oldest = addDays(t, -730);
+  for (const m of text.matchAll(DATE)) {
+    let [d, mo, y] = m[4] ? [+m[6], +m[5], +m[4]] : [+m[1], +m[2], +m[3]];
+    if (y < 100) y += 2000;
+    const s = `${y}-${pad(mo)}-${pad(d)}`;
+    const ok = mo >= 1 && mo <= 12 && d >= 1 && ymd(new Date(y, mo - 1, d)) === s;
+    if (ok && s <= t && s >= oldest) { day = s; break; }
+  }
+  let shop = null;
+  for (const l of lines.slice(0, 6)) {
+    const c = l.replace(/[^\p{L}\p{N} &'.\-]/gu, '').replace(/\s+/g, ' ').trim();
+    const letters = (c.match(/\p{L}/gu) || []).length;
+    const solid = c.replace(/\s/g, '').length;
+    if (letters >= 3 && letters / solid >= 0.5 && c.length <= 40 && !amountsIn(l).length && !/kvittering|bon\b|faktura|velkommen|moms|cvr/i.test(c)) {
+      shop = c === c.toUpperCase() ? c[0] + c.slice(1).toLowerCase() : c;
+      break;
+    }
+  }
+  return { amount, day, shop };
 }
 const blobToDataURL = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
 
@@ -612,7 +739,7 @@ function renderJob() {
   if (S.jobFilter === 'husk') list = list.filter((e) => e.kind === 'husk');
   let h = `<button class="back" id="back">‹ Alle jobs</button>
     <div class="jobhead" style="--c:${j.color}"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <span class="nm">${esc(j.name)}</span><button class="btn" id="edit-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Ret</button></div>
+      <span class="nm">${esc(j.name)}</span><span style="display:flex;gap:8px;flex:none"><button class="btn" id="print-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Print</button><button class="btn" id="edit-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Ret</button></span></div>
       <div class="grid"><div><b>${esc(money(st.total))}</b>I alt</div><div><b>${esc(money(st.month))}</b>Denne måned</div><div><b>${st.count}</b>Køb</div></div>${st.planned ? `<div style="margin-top:10px;font-size:15px">Planlagt: <b>${esc(money(st.planned))}</b></div>` : ''}</div>
     <div class="chips">${filters.map(([k, l]) => `<button class="chip${S.jobFilter === k ? ' on' : ''}" data-jf="${k}">${l}</button>`).join('')}</div>`;
   if (!list.length) return h + '<p class="muted" style="margin:20px 4px">Intet her endnu. Tryk på <b>+ Tilføj</b> nederst.</p>';
@@ -759,6 +886,7 @@ $('main').addEventListener('click', async (ev) => {
   }
   if (ev.target.closest('#back')) { S.jobId = null; render(); return; }
   if (ev.target.closest('#edit-job')) { openJob(S.jobs.find((x) => x.id === S.jobId)); return; }
+  if (ev.target.closest('#print-job')) { openPrint(); return; }
   if (ev.target.closest('#new-job')) { openJob(null); return; }
 });
 
@@ -770,7 +898,9 @@ document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('
 }));
 
 // ---------- add / edit an entry ----------
-const E = { entry: null, job: null, kind: null, photo: null, newBlob: null, removeOld: false, busy: false, starred: false };
+const E = { entry: null, job: null, kind: null, photo: null, newBlob: null, removeOld: false, busy: false, starred: false, scanning: false };
+let scanSeq = 0;   // bumped when the form opens, so a slow scan never fills a different entry
+const clearPhotoInputs = () => ['e-photo-cam', 'e-photo-lib', 'e-scan-in'].forEach((id) => { $(id).value = ''; });
 const paintStar = () => { $('e-star').classList.toggle('on', E.starred); $('e-star').textContent = E.starred ? '★ Stjerne' : '☆ Stjerne'; };
 $('e-star').addEventListener('click', () => { E.starred = !E.starred; paintStar(); });
 
@@ -789,6 +919,7 @@ function paintEntryForm() {
   $('e-photo-w').hidden = husk;
   $('e-photo-l').textContent = (E.newBlob || E.photo) ? 'Tag nyt billede' : 'Tag billede';
   $('e-photo-rm').hidden = !(E.newBlob || E.photo);
+  if (!E.scanning) { $('e-scan-l').textContent = 'Smart scan'; $('e-scan-l').classList.remove('busy'); }
 }
 
 async function showPhotoPreview() {
@@ -800,14 +931,15 @@ async function showPhotoPreview() {
 
 function openEntry(entry) {
   const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJobs.size === 1) ? [...S.huskJobs][0] : (S.tab === 'kalender' && S.calJobs.size === 1) ? [...S.calJobs][0] : null;
-  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false, starred: !!entry?.starred });
+  scanSeq++;
+  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false, starred: !!entry?.starred, scanning: false });
   paintStar();
   $('e-title').textContent = entry ? 'Ret' : 'Tilføj';
   $('e-text').value = entry?.title || '';
   $('e-amount').value = amountText(entry?.amount);
   $('e-note').value = entry?.note || '';
   $('e-day').value = entry ? (entry.day || '') : (S.tab === 'kalender' ? S.calDay : today());
-  $('e-photo-in').value = '';
+  clearPhotoInputs();
   $('e-del').hidden = !entry;
   if (entry) armDelete($('e-del'), 'Slet', deleteCurrentEntry);
   paintEntryForm();
@@ -830,16 +962,50 @@ $('e-kinds').addEventListener('click', (ev) => {
   paintEntryForm();
   if (first && E.job && !E.entry) setTimeout(() => $('e-text').focus(), 50);
 });
-$('e-photo-in').addEventListener('change', async () => {
-  const f = $('e-photo-in').files[0];
-  if (!f) return;
+for (const id of ['e-photo-cam', 'e-photo-lib']) $(id).addEventListener('change', async () => {
+  const f = $(id).files[0];
+  if (!f || E.scanning) return;
   try { E.newBlob = await shrinkPhoto(f); } catch { E.newBlob = f; }
   paintEntryForm();
   showPhotoPreview();
 });
+$('e-scan-in').addEventListener('change', async () => {
+  const f = $('e-scan-in').files[0];
+  if (!f || E.scanning) return;
+  const sid = scanSeq;
+  const live = () => sid === scanSeq && $('d-entry').open;
+  const lbl = $('e-scan-l');
+  E.scanning = true;
+  lbl.classList.add('busy');
+  lbl.textContent = 'Gør billedet klar...';
+  try {
+    let blob;
+    try { blob = await shrinkPhoto(f, 2000, true); } catch { blob = await shrinkPhoto(f).catch(() => f); }
+    if (!live()) return;
+    E.newBlob = blob;
+    paintEntryForm();
+    showPhotoPreview();
+    lbl.textContent = 'Læser kvittering...';
+    const text = await ocr(blob, (p) => { if (live()) lbl.textContent = `Læser kvittering... ${p}%`; });
+    if (!live()) return;
+    const r = readReceipt(text);
+    const got = [];
+    if (r.amount != null) { $('e-amount').value = amountText(r.amount); got.push(money(r.amount)); }
+    if (r.day) { $('e-day').value = r.day; got.push(dateText(r.day)); }
+    if (r.shop && !$('e-text').value.trim()) { $('e-text').value = r.shop; got.push(r.shop); }
+    if (r.amount != null) toast(`Læst: ${got.join(', ')}. Tjek felterne.`);
+    else toast('Kunne ikke læse beløbet. Billedet er med; skriv beløbet selv.', true);
+  } catch (err) {
+    console.error(err);
+    if (live()) toast('Kunne ikke læse kvitteringen. Billedet er med; skriv beløbet selv.', true);
+  } finally {
+    if (sid === scanSeq) { E.scanning = false; paintEntryForm(); }
+  }
+});
 $('e-photo-rm').addEventListener('click', () => {
+  if (E.scanning) return;
   if (E.newBlob) E.newBlob = null; else if (E.photo) { E.removeOld = true; E.photo = null; }
-  $('e-photo-in').value = '';
+  clearPhotoInputs();
   paintEntryForm();
   showPhotoPreview();
 });
@@ -849,6 +1015,7 @@ $('e-cancel').addEventListener('click', () => $('d-entry').close());
 $('e-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (E.busy || !E.job || !E.kind) return;
+  if (E.scanning) { toast('Vent et øjeblik, kvitteringen bliver læst'); return; }
   const husk = E.kind === 'husk';
   const title = $('e-text').value.trim();
   const note = $('e-note').value.trim().slice(0, 500) || null;
@@ -940,6 +1107,74 @@ async function deleteCurrentJob() {
     toast('Job slettet');
   } catch (err) { console.error(err); toast('Kunne ikke slette. Prøv igen.', true); }
 }
+
+// ---------- print a job's purchases ----------
+const monthName = (m) => { const [y, mo] = m.split('-').map(Number); return `${MONTHS[mo - 1][0].toUpperCase() + MONTHS[mo - 1].slice(1)} ${y}`; };
+const dateNum = (s) => { const [y, m, d] = s.split('-'); return `${d}.${m}.${y}`; };
+function purchasesFor(jobId, month) {
+  const t = today();
+  return S.entries.filter((e) => e.job_id === jobId && e.kind !== 'husk' && e.day && e.day <= t && (!month || monthKey(e.day) === month))
+    .sort((a, b) => a.day.localeCompare(b.day) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+}
+let printSeq = 0, printReady = false;
+function openPrint() {
+  const j = S.jobs.find((x) => x.id === S.jobId);
+  if (!j) return;
+  const months = [...new Set(purchasesFor(j.id).map((e) => monthKey(e.day)))].sort().reverse();
+  if (!months.length) { toast('Ingen køb at printe for dette job endnu'); return; }
+  $('pr-job').textContent = j.name;
+  $('pr-period').innerHTML = '<option value="">Alle køb</option>' + months.map((m) => `<option value="${m}">${esc(monthName(m))}</option>`).join('');
+  $('pr-period').value = '';
+  $('d-print').showModal();
+  preparePrint();
+}
+// builds the printout ahead of time, so the Print tap calls window.print() straight away (Safari wants that)
+async function preparePrint() {
+  const seq = ++printSeq;
+  printReady = false;
+  $('pr-go').textContent = 'Gør klar...';
+  $('pr-go').disabled = true;
+  const j = S.jobs.find((x) => x.id === S.jobId);
+  const month = $('pr-period').value;
+  const withPhotos = $('pr-photos').checked;
+  const list = purchasesFor(j.id, month);
+  const withAmount = list.filter((e) => e.amount != null);
+  const photos = list.filter((e) => e.photo);
+  $('pr-sum').textContent = `${list.length} køb, i alt ${money(sum(withAmount))}, ${photos.length} med kvittering.`;
+  const no = new Map(photos.map((e, i) => [e.id, i + 1]));
+  const period = month ? monthName(month) : `${dateNum(list[0].day)} til ${dateNum(list[list.length - 1].day)}`;
+  const rows = list.map((e) => `<tr><td>${esc(dateNum(e.day))}</td><td>${esc(e.title || 'Køb')}${withPhotos && no.has(e.id) ? ` <span class="ref">(bilag ${no.get(e.id)})</span>` : ''}</td>
+    <td>${esc(e.note || '')}</td><td class="r">${e.amount != null ? esc(money(e.amount)) : ''}</td></tr>`).join('');
+  let h = `<h1>${esc(j.name)}: køb</h1><p class="meta">Periode: ${esc(period)} · ${list.length} køb · Udskrevet ${esc(dateNum(today()))} · AMR Jobs</p>
+    <table><thead><tr><th>Dato</th><th>Hvad</th><th>Note</th><th class="r">Beløb</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="3">I alt</td><td class="r">${esc(money(sum(withAmount)))}</td></tr></tfoot></table>`;
+  if (withPhotos && photos.length) {
+    const urls = await Promise.all(photos.map((e) => B.photoUrl(e.photo).catch(() => '')));
+    if (seq !== printSeq) return;
+    h += photos.map((e, i) => `<div class="rc"><h2>Bilag ${i + 1}: ${esc(dateNum(e.day))} · ${esc(e.title || 'Køb')}${e.amount != null ? ` · ${esc(money(e.amount))}` : ''}</h2>
+      ${urls[i] ? `<img src="${esc(urls[i])}" alt="Kvittering">` : '<p>Billedet kunne ikke hentes.</p>'}</div>`).join('');
+  }
+  const area = $('print-area');
+  area.innerHTML = h;
+  const imgs = [...area.querySelectorAll('img')];
+  await Promise.race([
+    Promise.all(imgs.map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })))),
+    new Promise((r) => setTimeout(r, 20000)),
+  ]);
+  if (seq !== printSeq) return;
+  printReady = true;
+  $('pr-go').textContent = 'Print';
+  $('pr-go').disabled = false;
+}
+$('pr-period').addEventListener('change', preparePrint);
+$('pr-photos').addEventListener('change', preparePrint);
+$('pr-cancel').addEventListener('click', () => $('d-print').close());
+$('pr-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  if (!printReady) return;
+  $('d-print').close();
+  window.print();
+});
 
 // ---------- photo viewer ----------
 function showPhoto(src) { $('p-img').src = src; $('d-photo').showModal(); }
