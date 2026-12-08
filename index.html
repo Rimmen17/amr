@@ -541,6 +541,7 @@ const loadScript = (src) => scripts[src] ??= new Promise((res, rej) => {
   document.head.append(s);
 });
 let tessWorker = null, tessProgress = null;
+const OCR_TIMEOUT = 60000;
 async function ocr(blob, progress) {
   await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
   tessProgress = progress;
@@ -550,10 +551,17 @@ async function ocr(blob, progress) {
     await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
     tessWorker = w;
   }
-  const { data } = await tessWorker.recognize(blob);
-  return data.text || '';
+  let timer;
+  const stuck = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('ocr timeout')), OCR_TIMEOUT); });
+  try {
+    const { data } = await Promise.race([tessWorker.recognize(blob), stuck]);
+    return data.text || '';
+  } catch (err) {
+    if (err.message === 'ocr timeout') { const w = tessWorker; tessWorker = null; w.terminate().catch(() => {}); }
+    throw err;
+  } finally { clearTimeout(timer); }
 }
-// pull total, date and shop name out of the receipt text
+// pull the total and the item lines out of the receipt text
 function readReceipt(text) {
   // Danish OCR often reads a zero as Ø or O inside numbers (2026-12-Ø7, 1øL, 5øø ml): put the zeros back
   for (let i = 0; i < 3; i++) text = text.replace(/(?<=\d[.,\-/]?)[ØøOo]|[ØøOo](?=[.,\-/]?\d)/g, '0');
@@ -562,7 +570,7 @@ function readReceipt(text) {
   const amountsIn = (l) => [...l.replace(DATE, ' ').replace(/\b\d{1,2}[:.]\d{2}[:.]\d{2}\b/g, ' ')
     .matchAll(/(\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?!\d)/g)]
     .map((m) => Number(m[1].replace(/[. ]/g, '') + '.' + m[2])).filter((n) => n > 0 && n < 1000000);
-  const KEYS = [/at\s*betale/i, /\balt\b/i, /total/i, /\bsum\b/i, /betalt/i, /dankort|visa|mastercard|mobilepay|\bkort\b/i];
+  const KEYS = [/at\s*betale/i, /\balt\b/i, /[tv]otal/i, /\bsum\b/i, /betalt/i, /dankort|visa|mastercard|mobilepay|\bkort\b/i];
   let amount = null;
   for (const k of KEYS) {
     const found = [];
@@ -577,21 +585,21 @@ function readReceipt(text) {
   //   "Maling hvid 10L      449,95"                (name and price on one line)
   //   "460433 HUNSTIK. MED JORD" + "2 * 22.90   45.80"  (name, then quantity line; the * is often read as % or +)
   // Lines are split on wide gaps, which also drops the noise the background adds left and right.
-  const SKIP = /total|\balt\b|at\s*betale|moms|dankort|visa|mastercard|mobilepay|\bkort|byttepenge|tilbage|retur|kontant|betalt|rabat|afrund|bonus|saldo|point|\bsum\b/i;
+  const SKIP = /[tv]otal|\balt\b|at\s*betale|moms|dankort|visa|mastercard|mobilepay|\bkort|byttepenge|tilbage|retur|kontant|betalt|rabat|afrund|bonus|saldo|point|\bsum\b|number of items|antal varer|\bvat\b|net\.?\s?amt|nettobel|beskrivelse|description|\bcvr\b|\btlf\b|telefon|www\.|^\W*(amount|bel.b)\W*$/i;
   let end = lines.findIndex((l) => KEYS.slice(0, 3).some((k) => k.test(l)) && !/moms/i.test(l));
   if (end < 0) end = lines.length;
   const PRICE = /^(\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?(\d{2})\s*(?:kr\.?|dkk|[a-z])?$/i;
-  const QTY = /^\W*(\d{1,3})(?:\s*[^\p{L}\p{N}\s.,]{1,2}\s*|\s+)(\d{1,4})\s?[,.]\s?(\d{2})$/u;   // the * reads as %, +, ' or nothing
+  const QTY = /^\W*(?:\p{L}\s+)?(\d{1,3})(?!\d)\s*(?:(?:pce|pcs|stk|st)\.?\s*)?(?:[^\s\d.,]{1,2}\s*|8\s+)?(\d{1,4})\s?[,.]\s?(\d{2})$/iu;   // 2 * 22.90, 4 pce @ 22,40, 2 á 32,00 (the sign is often misread)
   const num = (m) => Number(m[1].replace(/[. ]/g, '') + '.' + m[2]);
   const letterCount = (s) => (s.match(/\p{L}/gu) || []).length;
-  const cleanName = (s) => s.replace(/^\W*\d{3,}\s+/, '').replace(/[^\p{L}\p{N} %&'.,/()+\-]/gu, '').replace(/\s+/g, ' ').replace(/^[\s.,\-]+|[\s.,\-]+$/g, '').slice(0, 120);
+  const cleanName = (s) => s.replace(/^\W*\d{3,}\s+/, '').replace(/^\W*\p{L}{1,2}\W*\s+(?=\p{Lu}{3})/u, '').replace(/\s*(?:—|--).*$/, '').replace(/;/g, ',').replace(/[^\p{L}\p{N} %&'.,/()+\-]/gu, '').replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+|[\s.,\-]+$/gu, '').slice(0, 120);
   const tidy = (s) => { const L = s.match(/\p{L}/gu) || []; return L.length && L.filter((ch) => ch !== ch.toLowerCase()).length / L.length > 0.75 ? s[0] + s.slice(1).toLowerCase() : s; };   // HUNSTIK. MED JORD -> Hunstik. med jord
   const nameOf = (segs) => tidy(cleanName(segs.reduce((a, b) => (letterCount(b) > letterCount(a) ? b : a), '')));
   const items = [];
-  let pending = '';
+  let pending = '', noTotal = null;   // noTotal: last item from a quantity line without its own line total
   for (const l of lines.slice(0, end)) {
     if (SKIP.test(l)) { pending = ''; continue; }
-    const segs = l.replace(DATE, ' ').split(/\s{3,}/).map((s) => s.trim()).filter(Boolean);
+    const segs = (l.search(DATE) >= 0 ? l.replace(DATE, ' ').replace(/\b\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\b/g, ' ') : l).split(/\s{3,}/).map((s) => s.trim()).filter(Boolean);
     // a price only one space after the name: split it off too
     const tail = segs.length && segs[segs.length - 1].match(/^(.*\p{L}.*?)\s+((?:\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?\d{2}\s*(?:kr\.?|dkk|[a-z])?)$/iu);
     if (tail) segs.splice(segs.length - 1, 1, tail[1], tail[2]);
@@ -603,18 +611,27 @@ function readReceipt(text) {
       const calc = Math.round(Number(q[1]) * Number(q[2] + '.' + q[3]) * 100) / 100;
       const totSeg = priceAt.length ? segs[priceAt[priceAt.length - 1]] : null;
       const tot = totSeg ? num(totSeg.match(PRICE)) : null;
-      if (tot == null || Math.abs(tot - calc) < 0.005) items.push({ name: pending, amount: tot ?? calc });
+      if (tot == null) { items.push(noTotal = { name: pending, amount: calc }); pending = ''; continue; }
+      noTotal = null;
+      if (Math.abs(tot - calc) < 0.005) items.push({ name: pending, amount: tot });
       else if (/^0\d/.test(totSeg)) items.push({ name: pending, amount: calc, alt: tot });
       else items.push({ name: pending, amount: tot, alt: calc });
       pending = '';
       continue;
     }
     const last = priceAt[priceAt.length - 1];
+    const late = last != null && noTotal && Math.abs(num(segs[last].match(PRICE)) - noTotal.amount) < 0.005;   // previous item's total, printed low
+    noTotal = null;
     if (last != null && last > 0) {
-      const name = nameOf(segs.slice(0, last).filter((s) => !PRICE.test(s)));
+      let name = nameOf(segs.slice(0, last).filter((s) => !PRICE.test(s)));
+      if (pending && /^\W*\d{1,3}\s*(?:pce|pcs|stk|st|x|@|á)(?![\p{L}])/iu.test(segs[0])) name = pending;   // garbled quantity line: the name is the line above
+      if (late) { if (letterCount(name) >= 3) pending = name; continue; }
       if (letterCount(name) >= 2) { items.push({ name, amount: num(segs[last].match(PRICE)) }); pending = ''; continue; }
     }
-    if (segs.length === 1 && last === 0) continue;
+    if (segs.length === 1 && last === 0) {
+      if (pending && !late) { items.push({ name: pending, amount: num(segs[0].match(PRICE)) }); pending = ''; }
+      continue;
+    }
     const name = nameOf(segs);
     if (letterCount(name) >= 3) pending = pending && letterCount(name) < 4 ? `${pending} ${name}` : name;
     else if (pending && /^\p{L}{1,3}$/u.test(name)) pending += ' ' + name;   // wrapped last word, like "W"
@@ -636,31 +653,7 @@ function readReceipt(text) {
   if (amount == null && items.length) amount = Math.round(items.reduce((s, it) => s + it.amount, 0) * 100) / 100;
   // last resort: largest comma amount (a time like 14.32 must never become the amount)
   if (amount == null) { const all = lines.filter((l) => !/moms/i.test(l) && /\d,\s?\d{2}/.test(l)).flatMap((l) => amountsIn(l.replace(/\b\d{1,2}[.:]\d{2}\b(?!,)/g, ' '))); if (all.length) amount = Math.max(...all); }
-  let day = null;
-  const t = today(), oldest = addDays(t, -730);
-  for (const m of text.matchAll(DATE)) {
-    let [d, mo, y] = m[4] ? [+m[6], +m[5], +m[4]] : [+m[1], +m[2], +m[3]];
-    if (y < 100) y += 2000;
-    const s = `${y}-${pad(mo)}-${pad(d)}`;
-    const ok = mo >= 1 && mo <= 12 && d >= 1 && ymd(new Date(y, mo - 1, d)) === s;
-    if (ok && s <= t && s >= oldest) { day = s; break; }
-  }
-  // shop: the first clean, wordy piece near the top (background noise gives short junk pieces, skip those)
-  let shop = null;
-  for (const l of lines.slice(0, 15)) {
-    if (amountsIn(l).length) break;
-    for (const seg of l.split(/\s{3,}/)) {
-      const c = seg.replace(/[^\p{L}\p{N} &'./\-]/gu, '').replace(/\s+/g, ' ').trim();
-      const letters = letterCount(c);
-      if (letters >= 4 && /\p{L}{3,}/u.test(c) && letters / c.replace(/\s/g, '').length >= 0.5 && c.length <= 40
-        && !/kvittering|bon\b|faktura|velkommen|moms|cvr|tlf|kundeservice|man-fre/i.test(c)) {
-        shop = tidy(c);
-        break;
-      }
-    }
-    if (shop) break;
-  }
-  return { amount, day, shop, items };
+  return { amount, items };
 }
 const blobToDataURL = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
 
@@ -1183,7 +1176,7 @@ $('e-scan-in').addEventListener('change', async () => {
       return { blob, r: readReceipt(text) };
     };
     const adds = (r) => r.amount != null && r.items.length > 0 && Math.abs(r.items.reduce((s, it) => s + it.amount, 0) - r.amount) < 0.01;
-    const score = (r) => (adds(r) ? 10 : 0) + (r.amount != null ? 3 : 0) + (r.day ? 1 : 0) + (r.shop ? 0.5 : 0) + Math.min(r.items.length, 20) * 0.2;
+    const score = (r) => (adds(r) ? 10 : 0) + (r.amount != null ? 3 : 0) + Math.min(r.items.length, 20) * 0.2;
     let best = await pass('plain', 'Læser kvittering...');
     if (!best || !live()) return;
     E.newBlob = best.blob;
@@ -1192,21 +1185,19 @@ $('e-scan-in').addEventListener('change', async () => {
     if (!adds(best.r)) {
       const second = await pass('flat', 'Læser igen, skarpere...');
       if (!second || !live()) return;
-      const [win, lose] = score(second.r) > score(best.r) ? [second, best] : [best, second];
-      win.r.day ||= lose.r.day;   // a date or shop only one pass could read is still worth keeping
-      win.r.shop ||= lose.r.shop;
+      const win = score(second.r) > score(best.r) ? second : best;
       if (win !== best) { best = win; E.newBlob = best.blob; showPhotoPreview(); }
     }
     const r = best.r;
     const got = [];
     if (r.amount != null) { $('e-amount').value = amountText(r.amount); got.push(money(r.amount)); }
-    if (r.day) { $('e-day').value = r.day; got.push(dateText(r.day)); }
-    if (r.shop && !$('e-text').value.trim()) { $('e-text').value = r.shop; got.push(r.shop); }
+    // only the total and the items: the name and the date are typed by hand (Christian's decision, 2026-12-08)
     if (r.items.length) { E.items = r.items.map((it) => ({ name: it.name, amt: amountText(it.amount) })); paintItems(); got.push(`${r.items.length} varer`); }
     if (r.amount != null) toast(`Læst: ${got.join(', ')}. Tjek felterne.`);
     else toast('Kunne ikke læse beløbet. Billedet er med; skriv beløbet selv.', true);
   } catch (err) {
     console.error(err);
+    if (live() && !E.newBlob) { try { E.newBlob = await shrinkPhoto(f); } catch { E.newBlob = f; } if (live()) showPhotoPreview(); }
     if (live()) toast('Kunne ikke læse kvitteringen. Billedet er med; skriv beløbet selv.', true);
   } finally {
     if (sid === scanSeq) { E.scanning = false; paintEntryForm(); }
@@ -1522,6 +1513,38 @@ $('login-form').addEventListener('submit', async (ev) => {
 $('logout').addEventListener('click', async () => { await B.logout(); location.reload(); });
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden && !document.querySelector('dialog[open]')) reload(); });
+
+// Self-update: an iPhone home-screen app keeps the old page in memory, so compare this page's own code with the
+// newest index.html on the server. When it differs, reload, but never while a sheet is open or a scan is running.
+const nl = (s) => s.replace(/\r\n?/g, '\n');
+const ownCode = [...document.querySelectorAll('style, script:not([src])')].map((el) => nl(el.textContent));
+let updateReady = false, lastCheck = 0;
+function applyUpdate() {
+  if (!updateReady || document.querySelector('dialog[open]') || E.scanning) return;
+  if (Date.now() - Number(sessionStorage.getItem('amr-upd-at') || 0) < 300000) return;   // never loop
+  sessionStorage.setItem('amr-upd-at', String(Date.now()));
+  sessionStorage.setItem('amr-updated', '1');
+  location.reload();
+}
+async function checkUpdate() {
+  if (updateReady) return applyUpdate();
+  if (Date.now() - lastCheck < 60000) return;
+  lastCheck = Date.now();
+  try {
+    const r = await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const html = nl(await r.text());
+    if (!/<script type="module">/.test(html) || ownCode.every((c) => html.includes(c))) return;
+    await fetch(location.pathname, { cache: 'reload' }).catch(() => {});   // refresh the browser cache so the reload gets it
+    updateReady = true;
+    applyUpdate();
+  } catch { /* offline: try again later */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+document.addEventListener('close', () => setTimeout(applyUpdate, 300), true);   // a sheet was closed
+setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 15 * 60000);
+setTimeout(checkUpdate, 3000);
+if (sessionStorage.getItem('amr-updated')) { sessionStorage.removeItem('amr-updated'); setTimeout(() => toast('Appen er opdateret'), 800); }
 
 (async () => {
   try {
