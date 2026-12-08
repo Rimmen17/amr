@@ -430,7 +430,7 @@ function armDelete(btn, label, onConfirm) {
 
 // the bright paper in a photo: Otsu threshold, then the longest run of mostly-bright columns, then rows inside it.
 // null when the paper already fills the photo or nothing clear is found.
-function paperBox(im) {
+function paperBox(im, sidesOnly = false) {
   const { width: w, height: h, data: p } = im;
   const g = new Uint8Array(w * h), hist = new Float64Array(256);
   for (let i = 0, j = 0; j < g.length; i += 4, j++) { const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 | 0; g[j] = v; hist[v]++; }
@@ -452,10 +452,10 @@ function paperBox(im) {
   if (!cw) return null;
   const rows = new Array(h).fill(0);
   for (let y = 0; y < h; y++) for (let x = x0; x < x0 + cw; x++) if (g[y * w + x] > t) rows[y]++;
-  const [y0, ch] = longest(smooth(rows.map((n) => n / cw)));
+  const [y0, ch] = sidesOnly ? [0, h] : longest(smooth(rows.map((n) => n / cw)));
   const area = (cw * ch) / (w * h);
   if (!ch || area < 0.08 || area > 0.85) return null;
-  const mx = w * 0.015 | 0, my = h * 0.015 | 0;
+  const mx = w * 0.015 | 0, my = sidesOnly ? 0 : h * 0.015 | 0;
   const x = Math.max(0, x0 - mx), y = Math.max(0, y0 - my);
   return { x, y, w: Math.min(w, x0 + cw + mx) - x, h: Math.min(h, y0 + ch + my) - y };
 }
@@ -477,7 +477,7 @@ async function shrinkPhoto(file, max = 1600, scan = null) {
     ctx.drawImage(img, 0, 0, c.width, c.height);
     if (scan) {
       // cut away the table or counter around the receipt: its texture otherwise reads as junk text
-      const box = paperBox(ctx.getImageData(0, 0, c.width, c.height));
+      const box = paperBox(ctx.getImageData(0, 0, c.width, c.height), scan === 'flat');
       if (box) {
         const c2 = document.createElement('canvas');
         c2.width = box.w; c2.height = box.h;
@@ -570,25 +570,28 @@ function readReceipt(text) {
   const amountsIn = (l) => [...l.replace(DATE, ' ').replace(/\b\d{1,2}[:.]\d{2}[:.]\d{2}\b/g, ' ')
     .matchAll(/(\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?!\d)/g)]
     .map((m) => Number(m[1].replace(/[. ]/g, '') + '.' + m[2])).filter((n) => n > 0 && n < 1000000);
-  const KEYS = [/at\s*betale/i, /\balt\b/i, /[tv]otal/i, /\bsum\b/i, /betalt/i, /dankort|visa|mastercard|mobilepay|\bkort\b/i];
-  let amount = null;
+  const KEYS = [/at\s*betale|zu\s*zahlen/i, /\balt\b|[tv]otal|gesamt|summ|\bsum\b/i, /betalt/i,
+    /dankort|visa|mastercard|mobilepay|\bkort\b|\bkarte\b|\bbar\b|bargeld|ec.?cash|gegeben|kontant/i];
+  const NOT_TOTAL = /moms|mwst|netto|ohne|steuer|\bvat\b/i;
+  let amount = null, amountLine = -1;
   for (const k of KEYS) {
     const found = [];
     lines.forEach((l, i) => {
-      if (!k.test(l) || /moms/i.test(l)) return;
-      const a = amountsIn(l);
-      found.push(...(a.length ? a : amountsIn(lines[i + 1] || '')));
+      if (!k.test(l) || NOT_TOTAL.test(l)) return;
+      const a = amountsIn(l), b = a.length ? a : amountsIn(lines[i + 1] || '');
+      for (const n of b) found.push([n, i]);
     });
-    if (found.length) { amount = Math.max(...found); break; }
+    if (found.length) { amount = Math.max(...found.map((f) => f[0])); amountLine = found.find((f) => f[0] === amount)[1]; break; }
   }
+  // sure: read from a real total line (a subtotal alone may mean the photo was cut off), not worked out from the items
+  const sure = amount != null && !/zwi|zwischen|sub\s*-?total|mellemsum/i.test(lines[amountLine]);
   // item lines, above the first total line. Two layouts seen on real receipts:
   //   "Maling hvid 10L      449,95"                (name and price on one line)
   //   "460433 HUNSTIK. MED JORD" + "2 * 22.90   45.80"  (name, then quantity line; the * is often read as % or +)
   // Lines are split on wide gaps, which also drops the noise the background adds left and right.
-  const SKIP = /[tv]otal|\balt\b|at\s*betale|moms|dankort|visa|mastercard|mobilepay|\bkort|byttepenge|tilbage|retur|kontant|betalt|rabat|afrund|bonus|saldo|point|\bsum\b|number of items|antal varer|\bvat\b|net\.?\s?amt|nettobel|beskrivelse|description|\bcvr\b|\btlf\b|telefon|www\.|^\W*(amount|bel.b)\W*$/i;
-  let end = lines.findIndex((l) => KEYS.slice(0, 3).some((k) => k.test(l)) && !/moms/i.test(l));
-  if (end < 0) end = lines.length;
-  const PRICE = /^(\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?(\d{2})\s*(?:kr\.?|dkk|[a-z])?$/i;
+  const SKIP = /[tv]otal|\balt\b|at\s*betale|zu\s*zahlen|summ|gesamt|mellemsum|\bkarte\b|\bbar\b|bargeld|zur.ck|r.ckgeld|gegeben|mwst|netto|brutto|steuer|anzahl|artikel|\bpos\.|moms|dankort|visa|mastercard|mobilepay|\bkort|byttepenge|tilbage|retur|kontant|betalt|rabat|afrund|bonus|saldo|point|\bsum\b|number of items|antal varer|\bvat\b|net\.?\s?amt|nettobel|beskrivelse|description|\bcvr\b|\btlf\b|telefon|www\.|^\W*(amount|bel.b)\W*$/i;
+  const end = amountLine >= 0 ? amountLine : lines.length;
+  const PRICE = /^(\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?!\d)[^\p{L}\p{N}]{0,3}(?:kr\.?|dkk|eur|\p{L}{1,2}|\d)?[^\p{L}\p{N}]{0,3}$/iu;
   const QTY = /^\W*(?:\p{L}\s+)?(\d{1,3})(?!\d)\s*(?:(?:pce|pcs|stk|st)\.?\s*)?(?:[^\s\d.,]{1,2}\s*|8\s+)?(\d{1,4})\s?[,.]\s?(\d{2})$/iu;   // 2 * 22.90, 4 pce @ 22,40, 2 á 32,00 (the sign is often misread)
   const num = (m) => Number(m[1].replace(/[. ]/g, '') + '.' + m[2]);
   const letterCount = (s) => (s.match(/\p{L}/gu) || []).length;
@@ -601,7 +604,7 @@ function readReceipt(text) {
     if (SKIP.test(l)) { pending = ''; continue; }
     const segs = (l.search(DATE) >= 0 ? l.replace(DATE, ' ').replace(/\b\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\b/g, ' ') : l).split(/\s{3,}/).map((s) => s.trim()).filter(Boolean);
     // a price only one space after the name: split it off too
-    const tail = segs.length && segs[segs.length - 1].match(/^(.*\p{L}.*?)\s+((?:\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?\d{2}\s*(?:kr\.?|dkk|[a-z])?)$/iu);
+    const tail = segs.length && segs[segs.length - 1].match(/^(.*\p{L}.*?)\s+((?:\d{1,3}(?:[. ]\d{3})+|\d+)\s?[,.]\s?\d{2}(?!\d)[^\p{L}\p{N}]{0,3}(?:kr\.?|dkk|eur|\p{L}{1,2}|\d)?[^\p{L}\p{N}]{0,3})$/iu);
     if (tail) segs.splice(segs.length - 1, 1, tail[1], tail[2]);
     const q = segs.map((s) => s.match(QTY)).find(Boolean);
     const priceAt = segs.map((s, i) => (PRICE.test(s) && !QTY.test(s) ? i : -1)).filter((i) => i >= 0);
@@ -626,6 +629,7 @@ function readReceipt(text) {
       let name = nameOf(segs.slice(0, last).filter((s) => !PRICE.test(s)));
       if (pending && /^\W*\d{1,3}\s*(?:pce|pcs|stk|st|x|@|á)(?![\p{L}])/iu.test(segs[0])) name = pending;   // garbled quantity line: the name is the line above
       if (late) { if (letterCount(name) >= 3) pending = name; continue; }
+      if (/^\W*\p{L}?\s*[x×]\W*$/iu.test(name)) continue;   // "4 x  1,29" with the 4 misread
       if (letterCount(name) >= 2) { items.push({ name, amount: num(segs[last].match(PRICE)) }); pending = ''; continue; }
     }
     if (segs.length === 1 && last === 0) {
@@ -653,7 +657,7 @@ function readReceipt(text) {
   if (amount == null && items.length) amount = Math.round(items.reduce((s, it) => s + it.amount, 0) * 100) / 100;
   // last resort: largest comma amount (a time like 14.32 must never become the amount)
   if (amount == null) { const all = lines.filter((l) => !/moms/i.test(l) && /\d,\s?\d{2}/.test(l)).flatMap((l) => amountsIn(l.replace(/\b\d{1,2}[.:]\d{2}\b(?!,)/g, ' '))); if (all.length) amount = Math.max(...all); }
-  return { amount, items };
+  return { amount, items, sure };
 }
 const blobToDataURL = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
 
@@ -1175,7 +1179,7 @@ $('e-scan-in').addEventListener('change', async () => {
       const text = await ocr(blob, (p) => { if (live()) lbl.textContent = `${label} ${p}%`; });
       return { blob, r: readReceipt(text) };
     };
-    const adds = (r) => r.amount != null && r.items.length > 0 && Math.abs(r.items.reduce((s, it) => s + it.amount, 0) - r.amount) < 0.01;
+    const adds = (r) => r.sure && r.items.length > 0 && Math.abs(r.items.reduce((s, it) => s + it.amount, 0) - r.amount) < 0.01;
     const score = (r) => (adds(r) ? 10 : 0) + (r.amount != null ? 3 : 0) + Math.min(r.items.length, 20) * 0.2;
     let best = await pass('plain', 'Læser kvittering...');
     if (!best || !live()) return;
