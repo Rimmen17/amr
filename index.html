@@ -32,7 +32,7 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 .btn.danger { background: #fdecec; color: var(--danger) }
 .btn.danger.armed { background: var(--danger); color: #fff }
 .btn.block { width: 100% }
-input[type=text], input[type=password], input[type=date], input[type=number], input:not([type]) {
+input[type=text], input[type=password], input[type=date], input[type=time], input[type=number], input:not([type]) {
   width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 18px }
 input:focus { outline: none; border-color: var(--navy) }
 label.f { display: block; font-weight: 600; margin: 16px 0 6px }
@@ -245,6 +245,7 @@ select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid va
   <header>
     <img src="icons/icon-192.png" alt="">
     <div class="t"><b>AMR Jobs</b><span id="sync">Henter...</span></div>
+    <button id="notify-btn" type="button" aria-label="Notifikationer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
     <button id="logout" type="button">Log ud</button>
   </header>
   <main id="main"><p class="loading">Henter...</p></main>
@@ -271,7 +272,7 @@ select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid va
       <div id="e-photo-w">
         <label class="f">Kvittering (valgfrit)</label>
         <label class="btn block scan" for="e-scan-in" id="e-scan-l">Smart scan</label>
-        <p class="hint">Smart scan gør billedet skarpt og udfylder selv butik, beløb, dato og varer. Tjek felterne bagefter.</p>
+        <p class="hint">Smart scan gør billedet skarpt og udfylder selv beløb og varer. Tjek felterne bagefter.</p>
         <div class="photo-btns">
           <label class="btn" for="e-photo-cam" id="e-photo-l">Tag billede</label>
           <label class="btn" for="e-photo-lib">Vælg fra billeder</label>
@@ -347,6 +348,39 @@ select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid va
   </form>
 </dialog>
 
+<dialog id="d-notify">
+  <form class="sheet" id="n-form" method="dialog">
+    <h2>Notifikationer</h2>
+    <p class="hint" id="n-status" style="margin-top:0"></p>
+    <label class="checkline"><input type="checkbox" id="n-on"> Send mig notifikationer</label>
+    <div id="n-fields">
+      <label class="f">Hvornår? (vælg en eller flere)</label>
+      <div class="chips" id="n-offsets">
+        <button type="button" class="chip" data-off="0">Samme dag</button>
+        <button type="button" class="chip" data-off="1">1 dag før</button>
+        <button type="button" class="chip" data-off="2">2 dage før</button>
+        <button type="button" class="chip" data-off="3">3 dage før</button>
+        <button type="button" class="chip" data-off="7">1 uge før</button>
+        <button type="button" class="chip" data-off="14">2 uger før</button>
+      </div>
+      <label class="f" for="n-time">Klokkeslæt</label>
+      <input id="n-time" type="time" value="07:30" step="900">
+      <label class="f">Hvad skal give besked?</label>
+      <div class="chips" id="n-kinds">
+        <button type="button" class="chip" data-nkind="husk">Husk</button>
+        <button type="button" class="chip" data-nkind="koeb">Køb</button>
+      </div>
+      <label class="checkline"><input type="checkbox" id="n-overdue"> Mind mig hver morgen om huskepunkter, der ikke er nået</label>
+      <p class="hint">Besked kommer inden for 15 minutter efter klokkeslættet. Køb med kvitteringsbillede er allerede købt og giver ikke besked.</p>
+      <button type="button" class="btn block" id="n-test" style="margin-top:16px">Send test-notifikation</button>
+    </div>
+    <div class="acts">
+      <button type="button" class="btn" id="n-cancel">Luk</button>
+      <button type="submit" class="btn primary" id="n-save">Gem</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="print-area"></div>
 
 <script type="module">
@@ -357,6 +391,7 @@ const CONFIG = {
   supabaseAnonKey: 'sb_publishable_WUhWksp7U4qkCj6kh3yZUg_B6AED-Ee',   // publishable key: public by design, the tables' rules guard the data
   loginDomain: 'familiekalender.example',   // Anders logs in with his Rimbak name and password
   bucket: 'amr-kvitteringer',
+  vapidPublic: 'BJ-H8iVl5pCWAd_8_evix8GuiEYfErJZmkiRc1v3Mc_RPdtFItRXSnQ3bVNjFzTvBpUVREO4JxA8oaJ6oCkYcfo',   // push: public half of the key pair; the private half is a Supabase secret
 };
 const DEMO = !CONFIG.supabaseUrl || new URLSearchParams(location.search).has('demo');
 const COLORS = ['#e5484d', '#f76b15', '#c98500', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#a0705a', '#5b6475', '#1d2b4f'];
@@ -692,6 +727,10 @@ const demoBackend = {
   async upload(blob) { const p = uid() + '.jpg'; const d = this.db(); d.photos[p] = await blobToDataURL(blob); this.put(d); return p; },
   async photoUrl(p) { return this.db().photos[p] || ''; },
   async removePhoto(p) { const d = this.db(); delete d.photos[p]; this.put(d); },
+  async getNotify() { try { return JSON.parse(localStorage.getItem('amr-demo-notify')); } catch { return null; } },
+  async saveNotify(n) { localStorage.setItem('amr-demo-notify', JSON.stringify(n)); },
+  async savePush() {},
+  async testPush() { const reg = await navigator.serviceWorker.ready; await reg.showNotification('AMR Jobs', { body: 'Test: notifikationer virker på denne telefon (demo).', icon: 'icons/icon-192.png', tag: 'amr-test' }); },
 };
 
 let sb = null;
@@ -754,6 +793,25 @@ const liveBackend = {
     return data.signedUrl;
   },
   async removePhoto(p) { await sb.storage.from(CONFIG.bucket).remove([p]); },
+  async getNotify() {
+    const { data, error } = await sb.from('amr_notify_settings').select('enabled,offsets,at_time,kinds,overdue').maybeSingle();
+    if (error) throw error;
+    return data && { ...data, at_time: String(data.at_time).slice(0, 5) };
+  },
+  async saveNotify(n) {
+    const { data: { user } } = await sb.auth.getUser();
+    const { error } = await sb.from('amr_notify_settings').upsert({ user_id: user.id, ...n, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  },
+  async savePush(sub) {
+    const { data: { user } } = await sb.auth.getUser();
+    const { error } = await sb.from('amr_push_subs').upsert({ endpoint: sub.endpoint, user_id: user.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth });
+    if (error) throw error;
+  },
+  async testPush() {
+    const { data, error } = await sb.functions.invoke('amr-notify', { body: { action: 'test' } });
+    if (error || !data?.sent) throw error || new Error('nosend');
+  },
 };
 const B = DEMO ? demoBackend : liveBackend;
 
@@ -1515,6 +1573,88 @@ $('login-form').addEventListener('submit', async (ev) => {
   }
 });
 $('logout').addEventListener('click', async () => { await B.logout(); location.reload(); });
+
+// ---------- notifications ----------
+// The server (Edge Function amr-notify, every 15 min) sends the pushes; this sheet only stores the choices and
+// this phone's push subscription. iPhone: works from iOS 16.4 when the app is opened from the home screen.
+const NOTIFY_DEFAULT = { enabled: false, offsets: [1], at_time: '07:30', kinds: ['husk', 'koeb'], overdue: false };
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((err) => console.error(err));
+const b64ToBytes = (s) => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+let notifySaved = { ...NOTIFY_DEFAULT };
+
+function paintNotify(n) {
+  $('n-on').checked = n.enabled;
+  document.querySelectorAll('#n-offsets [data-off]').forEach((b) => b.classList.toggle('on', n.offsets.includes(Number(b.dataset.off))));
+  document.querySelectorAll('#n-kinds [data-nkind]').forEach((b) => b.classList.toggle('on', n.kinds.includes(b.dataset.nkind)));
+  $('n-time').value = n.at_time;
+  $('n-overdue').checked = n.overdue;
+  $('n-fields').style.opacity = n.enabled ? 1 : 0.5;
+  let st = '';
+  if (!pushSupported()) st = isIOS() && !standalone() ? 'Åbn appen fra hjemmeskærmen for at slå notifikationer til (Del > Føj til hjemmeskærm).' : 'Denne browser kan ikke vise notifikationer.';
+  else if (Notification.permission === 'denied') st = 'Notifikationer er blokeret. Slå dem til under Indstillinger > Notifikationer > AMR.';
+  else st = n.enabled ? 'Notifikationer er slået til på denne telefon.' : 'Notifikationer er slået fra.';
+  $('n-status').textContent = st;
+}
+const readNotify = () => ({
+  enabled: $('n-on').checked,
+  offsets: [...document.querySelectorAll('#n-offsets .on')].map((b) => Number(b.dataset.off)),
+  at_time: $('n-time').value || '07:30',
+  kinds: [...document.querySelectorAll('#n-kinds .on')].map((b) => b.dataset.nkind),
+  overdue: $('n-overdue').checked,
+});
+$('notify-btn').addEventListener('click', async () => {
+  paintNotify(notifySaved);
+  $('d-notify').showModal();
+  try { notifySaved = { ...NOTIFY_DEFAULT, ...(await B.getNotify() || {}) }; if ($('d-notify').open) paintNotify(notifySaved); }
+  catch (err) { console.error(err); toast('Kunne ikke hente indstillingerne', true); }
+});
+$('n-on').addEventListener('change', () => { $('n-fields').style.opacity = $('n-on').checked ? 1 : 0.5; });
+$('n-offsets').addEventListener('click', (ev) => { const b = ev.target.closest('[data-off]'); if (b) b.classList.toggle('on'); });
+$('n-kinds').addEventListener('click', (ev) => { const b = ev.target.closest('[data-nkind]'); if (b) b.classList.toggle('on'); });
+$('n-cancel').addEventListener('click', () => $('d-notify').close());
+
+// permission must be asked straight from the tap (iPhone ignores it after an await), so this runs first
+async function subscribeThisPhone() {
+  if (!pushSupported()) throw new Error('unsupported');
+  const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('denied');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(CONFIG.vapidPublic) });
+  await B.savePush(sub.toJSON());
+}
+const pushError = (err) => toast(err.message === 'denied' ? 'Du sagde nej til notifikationer. Slå dem til under Indstillinger > Notifikationer > AMR.'
+  : err.message === 'unsupported' ? (isIOS() && !standalone() ? 'Åbn appen fra hjemmeskærmen først.' : 'Denne browser kan ikke vise notifikationer.')
+  : 'Kunne ikke gemme. Prøv igen.', true);
+
+$('n-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const n = readNotify();
+  if (n.enabled && !n.offsets.length) { toast('Vælg mindst ét tidspunkt under Hvornår', true); return; }
+  if (n.enabled && !n.kinds.length) { toast('Vælg Husk, Køb eller begge', true); return; }
+  if (!n.offsets.length) n.offsets = notifySaved.offsets.length ? notifySaved.offsets : [1];
+  if (!n.kinds.length) n.kinds = notifySaved.kinds.length ? notifySaved.kinds : ['husk', 'koeb'];
+  $('n-save').disabled = true;
+  try {
+    if (n.enabled) await subscribeThisPhone();
+    await B.saveNotify(n);
+    notifySaved = n;
+    $('d-notify').close();
+    toast(n.enabled ? 'Notifikationer er slået til' : 'Notifikationer er slået fra');
+  } catch (err) { console.error(err); pushError(err); }
+  finally { $('n-save').disabled = false; }
+});
+$('n-test').addEventListener('click', async () => {
+  $('n-test').disabled = true;
+  try {
+    await subscribeThisPhone();
+    await B.testPush();
+    toast('Test sendt. Den kommer om et øjeblik.');
+  } catch (err) { console.error(err); if (['denied', 'unsupported'].includes(err.message)) pushError(err); else toast('Testen kunne ikke sendes. Prøv igen.', true); }
+  finally { $('n-test').disabled = false; }
+});
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden && !document.querySelector('dialog[open]')) reload(); });
 
