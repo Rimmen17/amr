@@ -68,9 +68,9 @@ h2.part { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; col
 
 /* tabs */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: #fff; border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom) }
+  display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom) }
 nav.tabs button { height: var(--tabs-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  font-size: 14px; font-weight: 600; color: var(--muted); position: relative }
+  font-size: 12.5px; font-weight: 600; color: var(--muted); position: relative; min-width: 0; padding: 0 1px; letter-spacing: -.01em }
 nav.tabs button svg { width: 28px; height: 28px }
 nav.tabs button.on { color: var(--red) }
 nav.tabs .badge { position: absolute; top: 8px; left: calc(50% + 8px); background: var(--red); color: #fff; font-size: 12px;
@@ -170,7 +170,9 @@ dialog::backdrop { background: rgba(10,14,28,.55) }
   padding: 8px 12px; text-align: left; font-size: 16px; line-height: 1.15 }
 .jobpick button i { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--c) }
 .jobpick button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, #fff) }
-.kinds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px }
+.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.row .thumb { flex: none; width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: #eef0f5; border: 2px solid var(--line); margin-left: 2px }
+h3.month { font-size: 17px; margin: 22px 2px 8px; color: var(--navy); text-transform: capitalize }
 .kinds button { min-height: 70px; border-radius: 14px; background: #fff; border: 3px solid var(--line); font-weight: 700; font-size: 16px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px }
 .kinds button svg { width: 26px; height: 26px }
@@ -255,6 +257,7 @@ select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid va
     <button data-tab="kalender"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7.5 13h.01M12 13h.01M16.5 13h.01M7.5 17h.01M12 17h.01"/></svg>Kalender</button>
     <button data-tab="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>Jobs</button>
     <button data-tab="husk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>Huskeliste<span class="badge" id="husk-badge" hidden></span></button>
+    <button data-tab="kvit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Kvitteringer</button>
   </nav>
 </div>
 
@@ -267,12 +270,13 @@ select { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid va
     <div class="kinds" id="e-kinds">
       <button type="button" data-kind="koeb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 7H6"/></svg>Køb</button>
       <button type="button" data-kind="husk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l2 2 4-4M8 16h8"/></svg>Husk</button>
+      <button type="button" data-kind="kvittering"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Kvittering</button>
     </div>
     <div id="e-fields" hidden>
       <div id="e-photo-w">
-        <label class="f">Kvittering (valgfrit)</label>
+        <label class="f" id="e-photo-lbl">Kvittering (valgfrit)</label>
         <label class="btn block scan" for="e-scan-in" id="e-scan-l">Smart scan</label>
-        <p class="hint">Smart scan gør billedet skarpt og udfylder selv beløb og varer. Tjek felterne bagefter.</p>
+        <p class="hint" id="e-scan-hint">Smart scan gør billedet skarpt og udfylder selv beløb og varer. Tjek felterne bagefter.</p>
         <div class="photo-btns">
           <label class="btn" for="e-photo-cam" id="e-photo-l">Tag billede</label>
           <label class="btn" for="e-photo-lib">Vælg fra billeder</label>
@@ -397,8 +401,8 @@ const DEMO = !CONFIG.supabaseUrl || new URLSearchParams(location.search).has('de
 const COLORS = ['#e5484d', '#f76b15', '#c98500', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#a0705a', '#5b6475', '#1d2b4f'];
 const DEFAULT_JOBS = [['Bredegade', '#e5484d'], ['Gravensgade 1', '#f76b15'], ['Gravensgade 7 vin og venner', '#30a46c'], ['Øgaden', '#0090ff'], ['Storcentret', '#8e4ec6'],
   ['Teatercafén', '#d6409f'], ['Friis streetfood', '#a0705a'], ['Diverse', '#c98500'], ['Privat', '#12a594']];
-// 'kvittering' is an old kind (removed 2026-12-07): shown and edited as Køb
-const KIND = { kvittering: 'Køb', koeb: 'Køb', husk: 'Husk' };
+// 'kvittering' = a receipt on its own, without a purchase (2026-12-13): photo, name, date, job; never counted as spent
+const KIND = { kvittering: 'Kvittering', koeb: 'Køb', husk: 'Husk' };
 const DAYS_AHEAD = 14;
 
 // ---------- helpers ----------
@@ -432,7 +436,7 @@ const parseAmount = (s) => {
 };
 const amountText = (n) => (n == null ? '' : (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')));
 const nameToEmail = (n) => String(n).normalize('NFC').trim().toLowerCase().replaceAll('æ', 'ae').replaceAll('ø', 'oe').replaceAll('å', 'aa').replace(/\s+/g, '.') + '@' + CONFIG.loginDomain;
-const isSpend = (e) => e.kind !== 'husk' && e.amount != null;
+const isSpend = (e) => e.kind === 'koeb' && e.amount != null;
 // spent = dated today or earlier; planned = dated after today (not counted as spent)
 const isSpent = (e) => isSpend(e) && e.day <= today();
 const isPlanned = (e) => isSpend(e) && e.day > today();
@@ -821,8 +825,10 @@ const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ??
 const S = { jobs: [], entries: [], tab: 'oversigt', jobId: null, jobFilter: 'alle',
   huskJobs: new Set(loadJSON('amr-husk-jobs', [])), huskStar: !!loadJSON('amr-husk-star', false),
   folded: new Set(loadJSON('amr-folded', []).filter((d) => d >= today())),
-  calMonth: today().slice(0, 7), calDay: today(), calJobs: new Set(loadJSON('amr-cal-jobs', [])) };
+  calMonth: today().slice(0, 7), calDay: today(), calJobs: new Set(loadJSON('amr-cal-jobs', [])),
+  kvitJobs: new Set(loadJSON('amr-kvit-jobs', [])), urls: new Map() };
 const saveView = () => {
+  localStorage.setItem('amr-kvit-jobs', JSON.stringify([...S.kvitJobs]));
   localStorage.setItem('amr-husk-jobs', JSON.stringify([...S.huskJobs]));
   localStorage.setItem('amr-husk-star', JSON.stringify(S.huskStar));
   localStorage.setItem('amr-folded', JSON.stringify([...S.folded]));
@@ -836,6 +842,7 @@ async function reload() {
     setSync('Henter...');
     const d = await B.all();
     S.jobs = d.jobs; S.entries = d.entries;
+    S.urls.clear();   // signed photo links last an hour; fetch fresh ones after each reload
     setSync(DEMO ? 'Demo: gemt på denne telefon' : 'Opdateret ' + new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }));
     render();
   } catch (err) {
@@ -861,7 +868,7 @@ function entryRow(e, { showJob = true, showDate = false } = {}) {
     <span class="star${e.starred ? ' on' : ''}" data-star="${e.id}" role="button" aria-pressed="${!!e.starred}" aria-label="Stjerne">${e.starred ? '★' : '☆'}</span>
     ${right}</button>`;
 }
-const kindOrder = { husk: 0, koeb: 1, kvittering: 1 };
+const kindOrder = { husk: 0, koeb: 1, kvittering: 2 };
 const byKindThenTime = (a, b) => (!!b.starred - !!a.starred) || kindOrder[a.kind] - kindOrder[b.kind] || (a.done - b.done) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
 
 function renderOversigt() {
@@ -948,10 +955,10 @@ function renderJob() {
   const j = S.jobs.find((x) => x.id === S.jobId);
   if (!j) { S.jobId = null; return renderJobs(); }
   const st = jobStats(j.id);
-  const filters = [['alle', 'Alt'], ['koeb', 'Køb'], ['husk', 'Husk']];
+  const filters = [['alle', 'Alt'], ['koeb', 'Køb'], ['husk', 'Husk'], ['kvittering', 'Kvitteringer']];
   let list = S.entries.filter((e) => e.job_id === j.id);
-  if (S.jobFilter === 'koeb') list = list.filter((e) => e.kind !== 'husk');
-  if (S.jobFilter === 'husk') list = list.filter((e) => e.kind === 'husk');
+  if (S.jobFilter === 'kvittering') list = list.filter((e) => e.photo && e.kind !== 'husk');
+  else if (S.jobFilter !== 'alle') list = list.filter((e) => e.kind === S.jobFilter);
   let h = `<button class="back" id="back">‹ Alle jobs</button>
     <div class="jobhead" style="--c:${j.color}"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <span class="nm">${esc(j.name)}</span><span style="display:flex;gap:8px;flex:none"><button class="btn" id="print-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Del / print</button><button class="btn" id="edit-job" style="background:rgba(255,255,255,.22);color:#fff;min-height:42px;padding:8px 14px">Ret</button></span></div>
@@ -1038,9 +1045,48 @@ function renderKalender() {
   return h;
 }
 
+// Kvitteringer: every receipt photo in one place, from purchases and from receipts on their own, newest first by month
+function renderKvit() {
+  for (const id of [...S.kvitJobs]) if (!S.jobs.some((j) => j.id === id)) S.kvitJobs.delete(id);
+  let list = S.entries.filter((e) => e.kind !== 'husk' && e.photo);
+  if (S.kvitJobs.size) list = list.filter((e) => S.kvitJobs.has(e.job_id));
+  list.sort((a, b) => (b.day || '').localeCompare(a.day || '') || String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  let h = `<h2>Kvitteringer</h2><div class="chips"><button class="chip${!S.kvitJobs.size ? ' on' : ''}" data-kj="alle">Alle</button>
+    ${sortedJobs().map((j) => `<button class="chip${S.kvitJobs.has(j.id) ? ' on' : ''}" data-kj="${j.id}" style="--c:${j.color}"><i></i>${esc(j.name)}</button>`).join('')}</div>`;
+  if (!list.length) return h + `<p class="muted" style="margin:20px 4px">${S.kvitJobs.size ? 'Ingen kvitteringer for det valgte.' : 'Ingen kvitteringer endnu. Tryk på <b>+ Tilføj</b> og vælg <b>Kvittering</b>, eller tag et billede når du gemmer et køb.'}</p>`;
+  let month = null;
+  for (const e of list) {
+    const m = (e.day || '').slice(0, 7);
+    if (m !== month) {
+      if (month !== null) h += '</div>';
+      month = m;
+      h += `<h3 class="month">${m ? esc(monthName(m)) : 'Uden dato'}</h3><div class="list">`;
+    }
+    const j = jobOf(e.job_id);
+    h += `<button class="row${e.starred ? ' starred' : ''}" data-entry="${e.id}">
+      <span class="bar" style="background:${j.color}"></span>
+      <img class="thumb" data-photo="${esc(e.photo)}" alt="Kvittering">
+      <span class="main"><span class="job"><span style="color:${j.color}">${esc(j.name)}</span>${e.day ? ` · <span class="muted">${esc(dateText(e.day))}</span>` : ''}</span><br>
+        <span class="ttl">${esc(e.title || KIND[e.kind])}</span><span class="pill">${KIND[e.kind]}</span>${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}</span>
+      ${e.kind === 'koeb' && e.amount != null ? `<span class="amt">${esc(money(e.amount))}</span>` : ''}</button>`;
+  }
+  return h + '</div>';
+}
+// load the small receipt pictures after the list is drawn (signed links, kept until the next reload)
+async function fillThumbs() {
+  for (const img of document.querySelectorAll('img.thumb[data-photo]')) {
+    const p = img.dataset.photo;
+    try {
+      if (!S.urls.has(p)) S.urls.set(p, await B.photoUrl(p));
+      if (img.isConnected) img.src = S.urls.get(p);
+    } catch (err) { console.warn(err); }
+  }
+}
+
 function render() {
   const main = $('main');
-  main.innerHTML = S.tab === 'oversigt' ? renderOversigt() : S.tab === 'kalender' ? renderKalender() : S.tab === 'husk' ? renderHusk() : S.jobId ? renderJob() : renderJobs();
+  main.innerHTML = S.tab === 'oversigt' ? renderOversigt() : S.tab === 'kalender' ? renderKalender() : S.tab === 'husk' ? renderHusk() : S.tab === 'kvit' ? renderKvit() : S.jobId ? renderJob() : renderJobs();
+  if (S.tab === 'kvit') fillThumbs();
   document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
   const t = today();
   const n = S.entries.filter((e) => e.kind === 'husk' && !e.done && e.day && e.day <= t).length;
@@ -1070,6 +1116,10 @@ $('main').addEventListener('click', async (ev) => {
     try { await B.saveEntry(e); } catch (err) { console.error(err); e.starred = !e.starred; render(); toast('Kunne ikke gemme. Prøv igen.', true); }
     return;
   }
+  const thumb = ev.target.closest('img.thumb');
+  if (thumb) { ev.stopPropagation(); if (thumb.src) showPhoto(thumb.src); return; }
+  const kj = ev.target.closest('[data-kj]');
+  if (kj) { const k = kj.dataset.kj; if (k === 'alle') S.kvitJobs.clear(); else if (S.kvitJobs.has(k)) S.kvitJobs.delete(k); else S.kvitJobs.add(k); saveView(); render(); return; }
   const cday = ev.target.closest('[data-cday]');
   if (cday) { S.calDay = cday.dataset.cday; S.calMonth = S.calDay.slice(0, 7); render(); return; }
   const cmove = ev.target.closest('[data-cmove]');
@@ -1157,12 +1207,16 @@ function paintEntryForm() {
   $('e-save').style.opacity = ready ? 1 : 0.5;
   if (!ready) return;
   const husk = E.kind === 'husk';
-  $('e-text-l').textContent = husk ? 'Hvad skal du huske?' : 'Hvad har du købt?';
-  $('e-text').placeholder = husk ? 'Fx køb skruer, ring til ejeren' : 'Fx maling, 2 spande';
-  $('e-amount-w').hidden = husk;
-  $('e-items-w').hidden = husk;
+  const kvit = E.kind === 'kvittering';   // a receipt on its own: photo and name, no amount or items
+  $('e-text-l').textContent = husk ? 'Hvad skal du huske?' : kvit ? 'Navn på kvitteringen' : 'Hvad har du købt?';
+  $('e-text').placeholder = husk ? 'Fx køb skruer, ring til ejeren' : kvit ? 'Fx Bauhaus, maling' : 'Fx maling, 2 spande';
+  $('e-amount-w').hidden = husk || kvit;
+  $('e-items-w').hidden = husk || kvit;
   $('e-photo-w').hidden = husk;
-  $('e-share').hidden = !(E.entry && !husk && E.entry.kind !== 'husk');
+  $('e-photo-lbl').textContent = kvit ? 'Billede af kvittering' : 'Kvittering (valgfrit)';
+  $('e-scan-l').hidden = kvit;
+  $('e-scan-hint').hidden = kvit;
+  $('e-share').hidden = !(E.entry && E.kind === 'koeb' && E.entry.kind === 'koeb');
   $('e-photo-l').textContent = (E.newBlob || E.photo) ? 'Tag nyt billede' : 'Tag billede';
   $('e-photo-rm').hidden = !(E.newBlob || E.photo);
   if (!E.scanning) { $('e-scan-l').textContent = 'Smart scan'; $('e-scan-l').classList.remove('busy'); }
@@ -1176,9 +1230,9 @@ async function showPhotoPreview() {
 }
 
 function openEntry(entry) {
-  const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJobs.size === 1) ? [...S.huskJobs][0] : (S.tab === 'kalender' && S.calJobs.size === 1) ? [...S.calJobs][0] : null;
+  const preJob = entry ? entry.job_id : (S.tab === 'jobs' && S.jobId) ? S.jobId : (S.tab === 'husk' && S.huskJobs.size === 1) ? [...S.huskJobs][0] : (S.tab === 'kalender' && S.calJobs.size === 1) ? [...S.calJobs][0] : (S.tab === 'kvit' && S.kvitJobs.size === 1) ? [...S.kvitJobs][0] : null;
   scanSeq++;
-  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? (entry.kind === 'kvittering' ? 'koeb' : entry.kind) : (S.tab === 'husk' ? 'husk' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false, starred: !!entry?.starred, scanning: false,
+  Object.assign(E, { entry: entry || null, job: preJob, kind: entry ? entry.kind : (S.tab === 'husk' ? 'husk' : S.tab === 'kvit' ? 'kvittering' : null), photo: entry?.photo || null, newBlob: null, removeOld: false, busy: false, starred: !!entry?.starred, scanning: false,
     items: (entry?.items || []).map((it) => ({ name: it.name || '', amt: amountText(it.amount) })) });
   paintItems();
   paintStar();
@@ -1280,16 +1334,19 @@ $('e-form').addEventListener('submit', async (ev) => {
   if (E.busy || !E.job || !E.kind) return;
   if (E.scanning) { toast('Vent et øjeblik, kvitteringen bliver læst'); return; }
   const husk = E.kind === 'husk';
+  const kvit = E.kind === 'kvittering';
   const title = $('e-text').value.trim();
   const note = $('e-note').value.trim().slice(0, 500) || null;
-  const amount = husk ? null : parseAmount($('e-amount').value);
+  const amount = husk || kvit ? null : parseAmount($('e-amount').value);
   const day = $('e-day').value || null;
   if (Number.isNaN(amount)) { toast('Beløbet kan ikke læses. Skriv fx 249,95', true); $('e-amount').focus(); return; }
   if (!husk && !day) { toast('Vælg en dato', true); return; }
   if (husk && !title) { toast('Skriv hvad du skal huske', true); $('e-text').focus(); return; }
-  const items = husk ? [] : E.items.filter((it) => it.name.trim() || String(it.amt).trim()).map((it) => ({ name: it.name.trim().slice(0, 120), amount: parseAmount(it.amt) }));
+  if (kvit && !title) { toast('Skriv et navn på kvitteringen', true); $('e-text').focus(); return; }
+  if (kvit && !E.newBlob && !E.photo) { toast('Tag et billede af kvitteringen', true); return; }
+  const items = husk || kvit ? [] : E.items.filter((it) => it.name.trim() || String(it.amt).trim()).map((it) => ({ name: it.name.trim().slice(0, 120), amount: parseAmount(it.amt) }));
   if (items.some((it) => Number.isNaN(it.amount))) { toast('En varepris kan ikke læses. Skriv fx 12,95', true); return; }
-  if (!husk && !title && amount == null && !E.newBlob && !E.photo) { toast('Skriv hvad du har købt, et beløb eller tag et billede', true); $('e-text').focus(); return; }
+  if (E.kind === 'koeb' && !title && amount == null && !E.newBlob && !E.photo) { toast('Skriv hvad du har købt, et beløb eller tag et billede', true); $('e-text').focus(); return; }
   E.busy = true;
   $('e-save').textContent = 'Gemmer...';
   const oldPhoto = E.entry?.photo || null;
@@ -1378,7 +1435,7 @@ const monthName = (m) => { const [y, mo] = m.split('-').map(Number); return `${M
 const dateNum = (s) => { const [y, m, d] = s.split('-'); return `${d}.${m}.${y}`; };
 function purchasesFor(jobId, month) {
   const t = today();
-  return S.entries.filter((e) => e.job_id === jobId && e.kind !== 'husk' && e.day && e.day <= t && (!month || monthKey(e.day) === month))
+  return S.entries.filter((e) => e.job_id === jobId && e.kind === 'koeb' && e.day && e.day <= t && (!month || monthKey(e.day) === month))
     .sort((a, b) => a.day.localeCompare(b.day) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }
 // one sheet for a job's purchases (P.entryId null) or a single purchase; the printout and the PDF
